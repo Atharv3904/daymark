@@ -61,7 +61,7 @@ Rules
 1. Product Requirements
    4.1 Authentication and Profile
 
-- Registration, login, logout, forgot-password, password reset, and session management.
+- Registration, login, logout, forgot-password, password reset, jwt management.
 - Profile management.
 - User profile/settings data must belong to the authenticated user.
 - Detailed authentication behavior is defined in the Authentication SPEC.
@@ -227,12 +227,158 @@ Specific performance targets, supported OS versions, accessibility conformance, 
 Initial product scope includes accounts, task lifecycle, subtasks, categories/priorities, calendar/history, productivity/streaks, recurrence, reminders, analytics, focus mode, profile/settings, and secure backend integration.
 
 This is the long-term scope, not a requirement to implement all features simultaneously.
-Workflow
+Workflow - 1. Inspect the project and relevant requirements. 2. Identify open questions/conflicts. 3. Create or update one feature spec.md. 4. Approve the specification before coding. 5. Implement only the approved task. 6. Verify and report actual results.
+Feature SPECs are authoritative for detailed implementation behavior. Avoid duplicating detailed feature rules in this master document.
 
-1. Inspect the project and relevant requirements.
-2. Identify open questions/conflicts.
-3. Create or update one feature spec.md.
-4. Approve the specification before coding.
-5. Implement only the approved task.
-6. Verify and report actual results.
-   Feature SPECs are authoritative for detailed implementation behavior. Avoid duplicating detailed feature rules in this master document.
+111. FastAPI + PostgreSQL Backend Requirements
+     These requirements apply to backend development across DayMark. They supplement the existing product, architecture, database, and security requirements. Feature-specific spec.md files remain authoritative for detailed feature behavior and implementation decisions.
+     11.1 Configuration and Environment
+
+- Use environment-based configuration for environment-specific values.
+- Validate required configuration during application startup.
+- Never hardcode secrets, credentials, or environment-specific configuration in source code.
+- Provide a safe example configuration file such as .env.example when appropriate.
+- Do not commit real secrets or production credentials.
+- Keep configuration responsibilities organized according to the approved backend architecture.
+  11.2 Application Lifecycle
+- Use FastAPI's application lifecycle mechanisms for initialization and cleanup of shared resources.
+- Initialize required resources during application startup.
+- Release resources cleanly during application shutdown.
+- Avoid unmanaged global resources.
+  11.3 API and Routing
+- Organize API endpoints by approved feature boundaries.
+- Keep route handlers focused on HTTP concerns.
+- Use request and response schemas for API contracts.
+- Validate incoming request data at API boundaries.
+- Keep API contracts explicit and documented.
+- Apply API versioning when required by the approved API design or project conventions.
+- Do not add endpoints outside the approved feature scope.
+  11.4 Database Connections and Access
+- Use a properly managed PostgreSQL connection strategy.
+- Connections and cursors must be released reliably.
+- Use connection pooling when appropriate to the approved architecture and deployment requirements.
+- Database access must follow the project's approved access pattern.
+- Avoid database operations directly inside route handlers when the architecture separates those responsibilities.
+- Never expose database credentials or internal database details through API responses or logs.
+  11.5 Transactions and Data Integrity
+- Use transactions for operations that require atomicity.
+- Ensure partial failures do not leave inconsistent data.
+- Use database constraints as an additional integrity boundary.
+- Define transaction ownership and boundaries according to the approved architecture.
+- Preserve data integrity during related multi-record operations.
+- Do not introduce transaction abstractions without a concrete requirement.
+  11.6 Database Migrations
+- Database schema changes must be version-controlled and reproducible.
+- Use the approved migration approach once selected.
+- Do not rely on manual production database changes.
+- Migrations must be reviewed for data safety and integrity.
+- Avoid creating tables, columns, indexes, or constraints without an approved feature requirement.
+  11.7 Authentication, Authorization, Ownership, and JWT Management
+- Authentication must be implemented and enforced by the backend.
+- Protected endpoints must verify the authenticated user.
+- Every operation involving user-owned data must enforce ownership and authorization.
+- Never trust client-provided user IDs or ownership information without server-side verification.
+- Prevent unauthorized access through manipulated resource IDs.
+- Enforce authorization consistently across read, create, update, delete, and other relevant operations.
+- Authentication and session behavior must follow the approved Authentication SPEC.
+  JWT Requirements
+- JWT handling must follow the approved authentication architecture and specification.
+- Validate token signature, permitted algorithm, issuer, audience (when applicable), expiration, and required claims.
+- Reject malformed, expired, invalidly signed, or otherwise unacceptable tokens.
+- Do not trust token claims without validating the token.
+- Define access-token and refresh-token lifetimes explicitly in the Authentication SPEC.
+- If refresh tokens are used, define secure issuance, storage, rotation, reuse detection where required, revocation, and logout behavior.
+- Define the behavior for token expiration, refresh failure, revoked sessions, password changes, and account security events.
+- Keep signing keys and token-related secrets on the server; never include them in the Flutter client or source control.
+- Store JWT access tokens and refresh tokens (if used) in Flutter Secure Storage on the Flutter client.
+- Never store authentication tokens in SharedPreferences, ordinary local files, or other unprotected storage.
+- Use Flutter Secure Storage's platform-appropriate secure storage mechanisms (such as iOS Keychain and secure Android storage).
+- Retrieve tokens securely when needed for authenticated API requests.
+- Clear securely stored tokens during logout and applicable session invalidation.
+- Avoid placing sensitive personal data or secrets in JWT claims.
+- Define session/device management and concurrent-session behavior where required.
+- Ensure logout and token revocation behavior is clearly specified; deleting a client-side token alone must not be assumed to revoke a server-valid token.
+- JWT-related errors must be handled consistently and safely without exposing token contents or cryptographic details.
+- Do not introduce a JWT library, token format, refresh-token strategy, or revocation mechanism without an approved architectural decision or existing project convention.
+  11.8 Error Handling
+- Use centralized and consistent error-handling conventions.
+- Return predictable API error responses.
+- Expose safe, user-appropriate error details.
+- Never expose stack traces, internal exceptions, SQL errors, database credentials, or implementation details to clients.
+- Preserve useful diagnostic information internally without exposing sensitive data.
+- Avoid inconsistent error formats across features.
+  11.9 Logging and Observability
+- Use structured and appropriately leveled logging.
+- Logs should help diagnose failures and understand application behavior.
+- Never log passwords, tokens, secrets, credentials, recovery codes, or sensitive personal data.
+- Avoid excessive or duplicate logging.
+- Do not expose sensitive information through error messages or diagnostics.
+- Add observability mechanisms only when justified by project requirements.
+  11.10 Testing Requirements
+  Backend testing must be added according to the feature and risk involved.
+
+Tests may include:
+
+- API endpoint tests.
+- Request validation tests.
+- Business-rule tests.
+- Database integration tests.
+- Authentication and authorization tests.
+- Ownership and access-control tests.
+- Error-handling tests.
+- Regression tests for previously fixed issues.
+- Tests must verify actual behavior rather than implementation details unnecessarily.
+- Use isolated and predictable test data.
+- Tests must not depend on production data or credentials.
+- Test requirements and scope must be defined before implementation where significant.
+  11.11 API Documentation
+- Maintain accurate API documentation.
+- Request schemas, response schemas, status codes, and error behavior must be documented.
+- FastAPI-generated OpenAPI documentation should reflect the implemented API.
+- Documentation must remain consistent with approved feature specifications and actual implementation.
+- Do not document unimplemented or unapproved behavior as available functionality.
+  11.12 Health and Readiness
+- Provide an application health check when required by deployment or operational needs.
+- Database connectivity/readiness checks should be included when required.
+- Health endpoints must not expose secrets, internal configuration, sensitive data, or infrastructure details.
+- Keep health-check behavior simple and aligned with actual operational requirements.
+  11.13 Dependencies and Reproducibility
+- Backend dependencies must be explicitly declared and reproducible.
+- Use the project's approved dependency-management approach.
+- Add dependencies only when they address an approved concrete requirement.
+- Review dependency security, maintenance, compatibility, and necessity.
+- Do not introduce frameworks or packages merely because they are commonly used.
+  11.14 Query Performance and API Scalability
+- Avoid unnecessarily expensive database queries.
+- Avoid N+1 query patterns where relevant.
+- Use indexes based on actual query requirements.
+- Large collections must use pagination when appropriate.
+- Filtering, sorting, and pagination behavior must be explicitly defined by the relevant API/feature specification.
+- Avoid returning unnecessary database fields or unbounded datasets.
+- Performance optimization must be based on a real requirement or measured bottleneck rather than premature complexity.
+  11.15 Date, Time, and Timezone Handling
+- Define consistent date/time storage and interpretation rules.
+- Use timezone-aware handling where timestamps represent real moments in time.
+- Clearly distinguish date-only values from timestamps.
+- Backend date calculations must follow approved DayMark rules.
+- Recurrence, reminders, task scheduling, productivity, and streak calculations must consistently respect the approved timezone and day-boundary rules.
+- Avoid implicit or inconsistent timezone conversions.
+  11.16 Backend Security
+- Use secure defaults for API behavior.
+- Validate and constrain user input.
+- Protect against unauthorized resource access.
+- Use least-privilege database and application credentials.
+- Avoid exposing sensitive information in responses, logs, or error messages.
+- Review security-sensitive backend changes before release.
+- Apply additional security controls only when required by the approved threat model, architecture, or feature requirements.
+  11.17 Scope Control and Implementation Workflow
+- Backend implementation must follow the same requirements-first workflow as frontend development.
+- Inspect the existing backend before proposing architectural changes.
+- Identify missing requirements, conflicts, and decisions that require approval.
+- Propose changes before modifying files when the task requires architectural or structural changes.
+- Wait for approval before implementing proposed changes.
+- Implement only the approved scope.
+- Do not create unnecessary layers, abstractions, tables, endpoints, dependencies, infrastructure, or configuration.
+- Do not assume a specific ORM, migration framework, authentication library, database-access library, caching system, background-job system, or deployment platform unless it is already established or explicitly approved.
+- Verify changes with relevant tests, analysis, and actual execution where applicable.
+- Report what was changed, what was verified, and any remaining limitations.

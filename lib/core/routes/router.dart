@@ -21,6 +21,7 @@ class AppRouter {
   final AuthSessionCubit _sessionCubit;
   late final _CubitRefreshNotifier _refreshNotifier;
   late final GoRouter router;
+  String? _pendingDeepLinkRoute;
 
   AppRouter(this._sessionCubit) {
     _refreshNotifier = _CubitRefreshNotifier(_sessionCubit.stream);
@@ -85,26 +86,36 @@ class AppRouter {
     );
   }
 
+  void handleDeepLinkRoute(String route) {
+    final AuthSessionState session = _sessionCubit.state;
+    if (session is AuthSessionInitial || session is AuthSessionChecking) {
+      _pendingDeepLinkRoute = route;
+      return;
+    }
+    router.go(route);
+  }
+
   String? _handleRedirect(BuildContext context, GoRouterState state) {
     final AuthSessionState session = _sessionCubit.state;
     final String loc = state.matchedLocation;
-
-    const Set<String> publicAuthRoutes = <String>{
-      AppRoutes.welcome,
-      AppRoutes.login,
-      AppRoutes.signup,
-      AppRoutes.forgotPassword,
-      AppRoutes.resetPassword,
-      AppRoutes.verifyEmail,
-      AppRoutes.verificationPending,
-    };
 
     if (session is AuthSessionInitial || session is AuthSessionChecking) {
       return loc == AppRoutes.splash ? null : AppRoutes.splash;
     }
 
+    if (_pendingDeepLinkRoute != null) {
+      final String target = _pendingDeepLinkRoute!;
+      _pendingDeepLinkRoute = null;
+      return target;
+    }
+
     if (session is AuthSessionAuthenticated) {
-      if (loc == AppRoutes.splash || publicAuthRoutes.contains(loc)) {
+      if (loc == AppRoutes.splash ||
+          loc == AppRoutes.welcome ||
+          loc == AppRoutes.login ||
+          loc == AppRoutes.signup ||
+          loc == AppRoutes.forgotPassword ||
+          loc == AppRoutes.verificationPending) {
         return AppRoutes.home;
       }
       return null;

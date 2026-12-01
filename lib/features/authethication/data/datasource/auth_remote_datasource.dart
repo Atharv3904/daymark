@@ -9,8 +9,9 @@ import 'package:daymark_tracking/features/authethication/data/model/verify_email
 abstract class AuthRemoteDataSource {
   Future<AuthSessionModel> register(RegistrationRequestModel model);
   Future<AuthSessionModel> login(LoginRequestModel model);
+  Future<AuthSessionModel> getCurrentUser();
   Future<void> sendPasswordResetEmail(ForgotPasswordRequestModel model);
   Future<void> resetPassword(ResetPasswordRequestModel model);
   Future<AuthSessionModel> verifyEmail(VerifyEmailRequestModel model);
-  Future<void> signOut({bool global = false});
+  Future<void> signOut({bool global = false, String? refreshToken});
 }

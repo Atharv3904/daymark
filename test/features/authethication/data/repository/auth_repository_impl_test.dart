@@ -53,7 +53,13 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> signOut({bool global = false}) async {
+  Future<AuthSessionModel> getCurrentUser() async {
+    if (errorToThrow != null) throw errorToThrow!;
+    return sessionToReturn;
+  }
+
+  @override
+  Future<void> signOut({bool global = false, String? refreshToken}) async {
     signOutCalled = true;
     if (errorToThrow != null) throw errorToThrow!;
   }
@@ -132,12 +138,67 @@ void main() {
     );
   });
 
-  test('signOut clears stored tokens', () async {
+  test('signOut calls backend logout and clears stored tokens', () async {
     tokenStorage.accessToken = 'token-abc';
+    tokenStorage.refreshToken = 'refresh-xyz';
     final result = await repository.signOut();
 
     expect(result, const Right<AppFailure, void>(null));
     expect(tokenStorage.accessToken, isNull);
-    expect(dataSource.signOutCalled, isFalse);
+    expect(tokenStorage.refreshToken, isNull);
+    expect(dataSource.signOutCalled, isTrue);
   });
+
+  test(
+    'checkSession validates stored token via /me and clears on 401',
+    () async {
+      tokenStorage.accessToken = 'expired-token';
+      dataSource.errorToThrow = const AppInvalidCredentialsException();
+
+      final result = await repository.checkSession();
+      result.fold(
+        (_) => fail('Expected Right'),
+        (session) => expect(session.isAuthenticated, isFalse),
+      );
+      expect(tokenStorage.accessToken, isNull);
+    },
+  );
+
+  test(
+    'AuthSessionModel parses backend 201 unverified registration payload',
+    () {
+      final AuthSessionModel model = AuthSessionModel.fromJson(
+        <String, dynamic>{
+          'user_id': '11111111-1111-1111-1111-111111111111',
+          'email': 'user@example.com',
+          'email_verified': false,
+          'access_token': null,
+          'refresh_token': null,
+        },
+      );
+      final AuthSessionEntity entity = model.toEntity();
+
+      expect(entity.isAuthenticated, isFalse);
+      expect(entity.isEmailVerified, isFalse);
+    },
+  );
+
+  test(
+    'AuthSessionModel parses backend 201 unverified registration payload',
+    () {
+      final AuthSessionModel model = AuthSessionModel.fromJson(
+        <String, dynamic>{
+          'user_id': '11111111-1111-1111-1111-111111111111',
+          'email': 'user@example.com',
+          'email_verified': false,
+          'access_token': null,
+          'refresh_token': null,
+        },
+      );
+      final AuthSessionEntity entity = model.toEntity();
+
+      expect(entity.isAuthenticated, isFalse);
+      expect(entity.isEmailVerified, isFalse);
+    },
+  );
 }

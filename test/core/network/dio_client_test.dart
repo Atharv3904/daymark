@@ -100,5 +100,54 @@ void main() {
 
       expect(DioClient.mapDioException(err), isA<ServerException>());
     });
+
+    test(
+      'mapDioException maps 409 structured envelope to ConflictException',
+      () {
+        final RequestOptions req = RequestOptions(
+          path: '/api/v1/auth/register',
+        );
+        final DioException err = DioException(
+          requestOptions: req,
+          type: DioExceptionType.badResponse,
+          response: Response<dynamic>(
+            requestOptions: req,
+            statusCode: 409,
+            data: <String, dynamic>{
+              'success': false,
+              'message': 'An account with this email already exists.',
+              'error_code': 'USER_ALREADY_EXISTS',
+              'details': null,
+            },
+          ),
+        );
+
+        final AppException mapped = DioClient.mapDioException(err);
+        expect(mapped, isA<ConflictException>());
+        expect(mapped.message, 'An account with this email already exists.');
+      },
+    );
+
+    test('mapDioException maps 409 structured envelope to ConflictException', () {
+      final RequestOptions req = RequestOptions(path: '/api/v1/auth/register');
+      final DioException err = DioException(
+        requestOptions: req,
+        type: DioExceptionType.badResponse,
+        response: Response<dynamic>(
+          requestOptions: req,
+          statusCode: 409,
+          data: <String, dynamic>{
+            'success': false,
+            'message': 'An account with this email already exists.',
+            'error_code': 'USER_ALREADY_EXISTS',
+            'details': null,
+          },
+        ),
+      );
+
+      final AppException mapped = DioClient.mapDioException(err);
+      expect(mapped, isA<ConflictException>());
+      expect(mapped.message, 'An account with this email already exists.');
+    });
   });
 }

@@ -1,9 +1,6 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart';
-
 /// Centralized API configuration loaded from `--dart-define` flags
-/// with platform-aware local development defaults.
+/// with local development defaults (`http://localhost:8000`, compatible with
+/// `adb reverse tcp:8000 tcp:8000` on physical Android devices).
 class ApiConfig {
   final String baseUrl;
   final int connectTimeoutMs;
@@ -34,9 +31,7 @@ class ApiConfig {
 
     String resolvedBaseUrl = envBaseUrl.trim();
     if (resolvedBaseUrl.isEmpty) {
-      resolvedBaseUrl = (!kIsWeb && Platform.isAndroid)
-          ? 'http://10.0.2.2:8000'
-          : 'http://localhost:8000';
+      resolvedBaseUrl = 'http://localhost:8000';
     }
 
     return ApiConfig(

@@ -13,7 +13,7 @@ class DioClient {
     required ApiConfig config,
     required TokenStorage tokenStorage,
     Dio? customDio,
-    bool attachToken = false,
+    bool attachToken = true,
   }) : dio =
            customDio ??
            Dio(
@@ -28,8 +28,26 @@ class DioClient {
                },
              ),
            ) {
+    final Dio refreshDio =
+        customDio ??
+        Dio(
+          BaseOptions(
+            baseUrl: config.baseUrl,
+            connectTimeout: Duration(milliseconds: config.connectTimeoutMs),
+            receiveTimeout: Duration(milliseconds: config.receiveTimeoutMs),
+            sendTimeout: Duration(milliseconds: config.sendTimeoutMs),
+            headers: const <String, String>{
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+          ),
+        );
     dio.interceptors.add(
-      AuthInterceptor(tokenStorage, attachToken: attachToken),
+      AuthInterceptor(
+        tokenStorage,
+        refreshDio: refreshDio,
+        attachToken: attachToken,
+      ),
     );
   }
 

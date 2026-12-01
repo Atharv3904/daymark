@@ -39,7 +39,7 @@ void setupInjection() {
     () => DioClient(
       config: getIt<ApiConfig>(),
       tokenStorage: getIt<TokenStorage>(),
-      attachToken: false, // Activated when FastAPI token contract is confirmed
+      attachToken: true,
     ),
   );
 

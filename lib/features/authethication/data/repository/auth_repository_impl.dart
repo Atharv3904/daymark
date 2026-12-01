@@ -119,11 +119,22 @@ class AuthRepositoryImpl implements AuthRepository {
           AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
         );
       }
-      // TODO: Validate stored session against FastAPI `/me` or `/refresh`
-      // endpoint once backend session contract is confirmed.
+      await _dataSource.getCurrentUser();
       return const Right(
         AuthSessionEntity(isAuthenticated: true, isEmailVerified: true),
       );
+    } on AppInvalidCredentialsException {
+      await _tokenStorage.clearTokens();
+      return const Right(
+        AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
+      );
+    } on UnauthorizedException {
+      await _tokenStorage.clearTokens();
+      return const Right(
+        AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
+      );
+    } on AppException catch (e) {
+      return Left(_mapExceptionToFailure(e));
     } catch (_) {
       return const Left(UnknownAuthFailure());
     }
@@ -132,15 +143,15 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<AppFailure, void>> signOut({bool global = false}) async {
     try {
-      if (global) {
-        await _dataSource.signOut(global: true);
-      }
+      final String? refreshToken = await _tokenStorage.getRefreshToken();
+      await _dataSource.signOut(global: global, refreshToken: refreshToken);
       await _tokenStorage.clearTokens();
       return const Right(null);
     } on AppException catch (e) {
       await _tokenStorage.clearTokens();
       return Left(_mapExceptionToFailure(e));
     } catch (_) {
+      await _tokenStorage.clearTokens();
       return const Left(UnknownAuthFailure());
     }
   }

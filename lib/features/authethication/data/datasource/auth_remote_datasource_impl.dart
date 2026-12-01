@@ -10,21 +10,16 @@ import 'package:daymark_tracking/features/authethication/data/model/registration
 import 'package:daymark_tracking/features/authethication/data/model/reset_password_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/verify_email_request_model.dart';
 
-/// Contract-ready REST implementation of [AuthRemoteDataSource].
-///
-/// Communicates with FastAPI exclusively via [DioClient] and maps errors
-/// to [AppAuthException] subtypes per `authethications/spec.md` Section 6.
-///
-/// TODO: Confirm all endpoint paths, payloads, and error codes against the
-/// implemented FastAPI OpenAPI specification before production integration.
+/// REST implementation of [AuthRemoteDataSource] communicating with FastAPI
+/// exclusively via [DioClient].
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final DioClient _client;
 
   AuthRemoteDataSourceImpl(this._client);
 
-  // TODO: Replace placeholder paths when FastAPI auth routes are finalized.
   static const String _registerPath = '/api/v1/auth/register';
   static const String _loginPath = '/api/v1/auth/login';
+  static const String _mePath = '/api/v1/auth/me';
   static const String _forgotPasswordPath = '/api/v1/auth/forgot-password';
   static const String _resetPasswordPath = '/api/v1/auth/reset-password';
   static const String _verifyEmailPath = '/api/v1/auth/verify-email';
@@ -51,6 +46,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         data: model.toJson(),
       );
       return _parseSession(response.data);
+    } on DioException catch (e) {
+      throw _mapToAuthException(DioClient.mapDioException(e));
+    }
+  }
+
+  @override
+  Future<AuthSessionModel> getCurrentUser() async {
+    try {
+      final Response<dynamic> response = await _client.dio.get(_mePath);
+      if (response.data is Map<String, dynamic>) {
+        return const AuthSessionModel(isEmailVerified: true);
+      }
+      throw const AppUnknownAuthException('Unexpected session response.');
     } on DioException catch (e) {
       throw _mapToAuthException(DioClient.mapDioException(e));
     }
@@ -88,11 +96,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> signOut({bool global = false}) async {
+  Future<void> signOut({bool global = false, String? refreshToken}) async {
     try {
       await _client.dio.post(
         _signOutPath,
-        data: <String, dynamic>{'global': global},
+        data: <String, dynamic>{
+          'global': global,
+          'refresh_token': ?refreshToken,
+        },
       );
     } on DioException catch (e) {
       throw _mapToAuthException(DioClient.mapDioException(e));
@@ -125,12 +136,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     }
     if (error is ValidationException) {
       final String msg = error.message.toLowerCase();
-      if (msg.contains('weak')) {
+      if (msg.contains('weak') || msg.contains('8 characters')) {
         return AppWeakPasswordException(error.message);
+      }
+      if (msg.contains('reset') || msg.contains('token')) {
+        return AppInvalidCredentialsException(error.message);
       }
       return AppUnknownAuthException(error.message, error.statusCode);
     }
-    if (error is RateLimitException) {
+    if (error is RateLimitException || error is ServerException) {
       return error;
     }
     return AppUnknownAuthException(error.message, error.statusCode);
