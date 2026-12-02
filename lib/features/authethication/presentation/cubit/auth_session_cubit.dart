@@ -15,8 +15,10 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
     : super(const AuthSessionInitial());
 
   Future<void> checkSession() async {
+    if (state is AuthSessionSigningOut) return;
     emit(const AuthSessionChecking());
     final result = await _checkSessionUseCase.execute();
+    if (state is AuthSessionSigningOut) return;
     result.fold((_) => emit(const AuthSessionUnauthenticated()), applySession);
   }
 
@@ -39,11 +41,9 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   }
 
   Future<void> signOut({bool global = false}) async {
-    emit(const AuthSessionChecking());
-    final result = await _signOutUseCase.execute(global: global);
-    result.fold(
-      (failure) => emit(AuthSessionFailure(failure)),
-      (_) => emit(const AuthSessionUnauthenticated()),
-    );
+    if (state is AuthSessionSigningOut) return;
+    emit(const AuthSessionSigningOut());
+    await _signOutUseCase.execute(global: global);
+    emit(const AuthSessionUnauthenticated());
   }
 }

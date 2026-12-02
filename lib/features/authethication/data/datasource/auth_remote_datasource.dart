@@ -13,5 +13,9 @@ abstract class AuthRemoteDataSource {
   Future<void> sendPasswordResetEmail(ForgotPasswordRequestModel model);
   Future<void> resetPassword(ResetPasswordRequestModel model);
   Future<AuthSessionModel> verifyEmail(VerifyEmailRequestModel model);
-  Future<void> signOut({bool global = false, String? refreshToken});
+  Future<void> signOut({
+    bool global = false,
+    String? refreshToken,
+    String? accessToken,
+  });
 }

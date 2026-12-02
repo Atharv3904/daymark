@@ -29,7 +29,7 @@ class AuthRepositoryImpl implements AuthRepository {
         RegistrationRequestModel.fromParams(params),
       );
       await _persistTokensIfPresent(result);
-      // TODO: Trigger Profile initialization per `profile/spec.md` once
+
       // backend registration/profile boundary is confirmed.
       return Right(result.toEntity());
     } on AppException catch (e) {
@@ -142,16 +142,19 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<AppFailure, void>> signOut({bool global = false}) async {
+    final String? refreshToken = await _tokenStorage.getRefreshToken();
+    final String? accessToken = await _tokenStorage.getAccessToken();
+    await _tokenStorage.clearTokens();
     try {
-      final String? refreshToken = await _tokenStorage.getRefreshToken();
-      await _dataSource.signOut(global: global, refreshToken: refreshToken);
-      await _tokenStorage.clearTokens();
+      await _dataSource.signOut(
+        global: global,
+        refreshToken: refreshToken,
+        accessToken: accessToken,
+      );
       return const Right(null);
     } on AppException catch (e) {
-      await _tokenStorage.clearTokens();
       return Left(_mapExceptionToFailure(e));
     } catch (_) {
-      await _tokenStorage.clearTokens();
       return const Left(UnknownAuthFailure());
     }
   }

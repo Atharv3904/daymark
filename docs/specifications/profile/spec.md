@@ -212,3 +212,7 @@ Tasks must not implement reminder settings or reminder logic. Profile must not i
 - Loading, incomplete, success, failure, and permission-related states are handled.
 - Tests cover profile lifecycle, validation, persistence, ownership, preferences, and service coordination.
 - Unresolved rules are not implemented through agent assumptions.
+
+- - Follow `bottom_navbar.md` for bottom navigation integration and navigation behavior.
+
+- Inspect and reuse the existing bottom navigation implementation; do not create or duplicate navigation logic.

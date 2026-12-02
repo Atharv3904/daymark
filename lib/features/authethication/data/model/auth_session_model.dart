@@ -1,7 +1,6 @@
 import 'package:daymark_tracking/features/authethication/domain/entity/auth_session_entity.dart';
 
 /// Contract-ready session response DTO.
-/// TODO: Confirm exact token/verification JSON keys with FastAPI backend docs.
 class AuthSessionModel {
   final String? accessToken;
   final String? refreshToken;

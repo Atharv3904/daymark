@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,9 +55,14 @@ class _FakeAuthRepository implements AuthRepository {
   Future<Either<AppFailure, AuthSessionEntity>> checkSession() async =>
       failure != null ? Left(failure!) : Right(session);
 
+  Completer<void>? signOutCompleter;
   @override
-  Future<Either<AppFailure, void>> signOut({bool global = false}) async =>
-      failure != null ? Left(failure!) : const Right(null);
+  Future<Either<AppFailure, void>> signOut({bool global = false}) async {
+    if (signOutCompleter != null) {
+      await signOutCompleter!.future;
+    }
+    return failure != null ? Left(failure!) : const Right(null);
+  }
 }
 
 void main() {
@@ -91,6 +98,46 @@ void main() {
   test('AuthSessionCubit emits Unauthenticated after signOut', () async {
     await sessionCubit.signOut();
     expect(sessionCubit.state, const AuthSessionUnauthenticated());
+  });
+
+  test(
+    'AuthSessionCubit emits SigningOut then Unauthenticated even on failure',
+    () async {
+      repository.failure = const NetworkFailure();
+      final List<AuthSessionState> emitted = <AuthSessionState>[];
+      final sub = sessionCubit.stream.listen(emitted.add);
+
+      await sessionCubit.signOut();
+      await pumpEventQueue();
+      await sub.cancel();
+
+      expect(emitted, <AuthSessionState>[
+        const AuthSessionSigningOut(),
+        const AuthSessionUnauthenticated(),
+      ]);
+    },
+  );
+
+  test('checkSession cannot override AuthSessionSigningOut', () async {
+    repository.signOutCompleter = Completer<void>();
+    final List<AuthSessionState> emitted = <AuthSessionState>[];
+    final sub = sessionCubit.stream.listen(emitted.add);
+
+    final Future<void> signOutFuture = sessionCubit.signOut();
+    expect(sessionCubit.state, const AuthSessionSigningOut());
+
+    await sessionCubit.checkSession();
+    expect(sessionCubit.state, const AuthSessionSigningOut());
+
+    repository.signOutCompleter!.complete();
+    await signOutFuture;
+    await pumpEventQueue();
+    await sub.cancel();
+
+    expect(emitted, <AuthSessionState>[
+      const AuthSessionSigningOut(),
+      const AuthSessionUnauthenticated(),
+    ]);
   });
 
   test('AuthFormCubit emits LoginSuccess and Error cleanly', () async {

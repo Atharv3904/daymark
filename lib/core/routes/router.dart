@@ -88,7 +88,9 @@ class AppRouter {
 
   void handleDeepLinkRoute(String route) {
     final AuthSessionState session = _sessionCubit.state;
-    if (session is AuthSessionInitial || session is AuthSessionChecking) {
+    if (session is AuthSessionInitial ||
+        session is AuthSessionChecking ||
+        session is AuthSessionSigningOut) {
       _pendingDeepLinkRoute = route;
       return;
     }
@@ -101,6 +103,10 @@ class AppRouter {
 
     if (session is AuthSessionInitial || session is AuthSessionChecking) {
       return loc == AppRoutes.splash ? null : AppRoutes.splash;
+    }
+
+    if (session is AuthSessionSigningOut) {
+      return null;
     }
 
     if (_pendingDeepLinkRoute != null) {

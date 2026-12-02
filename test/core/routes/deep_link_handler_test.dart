@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,15 +23,25 @@ import 'package:daymark_tracking/features/authethication/presentation/cubit/auth
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
 
 class _FakeAuthRepository implements AuthRepository {
+  Completer<void>? signOutCompleter;
+  bool authenticated = false;
+
   @override
   Future<Either<AppFailure, AuthSessionEntity>> checkSession() async {
-    return const Right(
-      AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
+    return Right(
+      AuthSessionEntity(
+        isAuthenticated: authenticated,
+        isEmailVerified: authenticated,
+      ),
     );
   }
 
   @override
   Future<Either<AppFailure, void>> signOut({bool global = false}) async {
+    if (signOutCompleter != null) {
+      await signOutCompleter!.future;
+    }
+    authenticated = false;
     return const Right(null);
   }
 
@@ -125,5 +137,102 @@ void main() {
     appRouter.dispose();
     await sessionCubit.close();
     await getIt.reset();
+  });
+
+  testWidgets(
+    'AppRouter does not redirect to /splash or flash /home on signOut',
+    (WidgetTester tester) async {
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = true
+        ..signOutCompleter = Completer<void>();
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+
+      final List<String> visitedPaths = <String>[];
+      void listener() {
+        visitedPaths.add(
+          appRouter.router.routeInformationProvider.value.uri.path,
+        );
+      }
+
+      appRouter.router.routeInformationProvider.addListener(listener);
+
+      final Future<void> signOutFuture = sessionCubit.signOut();
+      await tester.pump();
+      expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+
+      repo.signOutCompleter!.complete();
+      await signOutFuture;
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/welcome',
+      );
+      expect(visitedPaths, isNot(contains('/splash')));
+
+      appRouter.router.routeInformationProvider.removeListener(listener);
+      appRouter.dispose();
+      await sessionCubit.close();
+    },
+  );
+
+  testWidgets('AppRouter does not redirect to /splash or flash /home on signOut', (
+    WidgetTester tester,
+  ) async {
+    final _FakeAuthRepository repo = _FakeAuthRepository()
+      ..authenticated = true
+      ..signOutCompleter = Completer<void>();
+    final AuthSessionCubit sessionCubit = AuthSessionCubit(
+      CheckSessionUseCase(repo),
+      SignOutUseCase(repo),
+    );
+    final AppRouter appRouter = AppRouter(sessionCubit);
+
+    await tester.pumpWidget(
+      BlocProvider<AuthSessionCubit>.value(
+        value: sessionCubit,
+        child: MaterialApp.router(routerConfig: appRouter.router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+
+    final List<String> visitedPaths = <String>[];
+    void listener() {
+      visitedPaths.add(appRouter.router.routeInformationProvider.value.uri.path);
+    }
+
+    appRouter.router.routeInformationProvider.addListener(listener);
+
+    final Future<void> signOutFuture = sessionCubit.signOut();
+    await tester.pump();
+    expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+
+    repo.signOutCompleter!.complete();
+    await signOutFuture;
+    await tester.pumpAndSettle();
+
+    expect(
+      appRouter.router.routeInformationProvider.value.uri.path,
+      '/welcome',
+    );
+    expect(visitedPaths, isNot(contains('/splash')));
+
+    appRouter.router.routeInformationProvider.removeListener(listener);
+    appRouter.dispose();
+    await sessionCubit.close();
   });
 }

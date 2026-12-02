@@ -17,6 +17,10 @@ class AuthSessionChecking extends AuthSessionState {
   const AuthSessionChecking();
 }
 
+class AuthSessionSigningOut extends AuthSessionState {
+  const AuthSessionSigningOut();
+}
+
 class AuthSessionAuthenticated extends AuthSessionState {
   const AuthSessionAuthenticated();
 }

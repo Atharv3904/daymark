@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 
-import 'package:daymark_tracking/core/config/api_config.dart';
+import 'package:daymark_tracking/core/config/app_config.dart';
 import 'package:daymark_tracking/core/errors/exceptions/app_exception.dart';
 import 'package:daymark_tracking/core/network/auth_interceptor.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
@@ -10,7 +10,7 @@ class DioClient {
   final Dio dio;
 
   DioClient({
-    required ApiConfig config,
+    required AppConfig config,
     required TokenStorage tokenStorage,
     Dio? customDio,
     bool attachToken = true,

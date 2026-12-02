@@ -1,7 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
-import 'package:daymark_tracking/core/config/api_config.dart';
+import 'package:daymark_tracking/core/config/app_config.dart';
 import 'package:daymark_tracking/core/network/dio_client.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource.dart';
@@ -22,7 +22,7 @@ final GetIt getIt = GetIt.instance;
 
 void setupInjection() {
   // Core
-  getIt.registerLazySingleton<ApiConfig>(() => ApiConfig.fromEnvironment());
+  getIt.registerLazySingleton<AppConfig>(() => AppConfig.fromEnvironment());
 
   getIt.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(
@@ -37,7 +37,7 @@ void setupInjection() {
 
   getIt.registerLazySingleton<DioClient>(
     () => DioClient(
-      config: getIt<ApiConfig>(),
+      config: getIt<AppConfig>(),
       tokenStorage: getIt<TokenStorage>(),
       attachToken: true,
     ),

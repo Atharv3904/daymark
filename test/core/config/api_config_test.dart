@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:daymark_tracking/core/config/api_config.dart';
+import 'package:daymark_tracking/core/config/app_config.dart';
 
 void main() {
-  group('ApiConfig', () {
+  group('AppConfig', () {
     test('uses expected default timeouts and explicit baseUrl', () {
-      const ApiConfig config = ApiConfig(baseUrl: 'http://localhost:8000');
+      const AppConfig config = AppConfig(baseUrl: 'http://localhost:8000');
 
       expect(config.baseUrl, 'http://localhost:8000');
       expect(config.connectTimeoutMs, 15000);
@@ -14,7 +14,7 @@ void main() {
     });
 
     test('fromEnvironment resolves non-empty baseUrl', () {
-      final ApiConfig config = ApiConfig.fromEnvironment();
+      final AppConfig config = AppConfig.fromEnvironment();
       expect(config.baseUrl, isNotEmpty);
     });
   });

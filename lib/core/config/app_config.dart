@@ -1,20 +1,20 @@
 /// Centralized API configuration loaded from `--dart-define` flags
 /// with local development defaults (`http://localhost:8000`, compatible with
 /// `adb reverse tcp:8000 tcp:8000` on physical Android devices).
-class ApiConfig {
+class AppConfig {
   final String baseUrl;
   final int connectTimeoutMs;
   final int receiveTimeoutMs;
   final int sendTimeoutMs;
 
-  const ApiConfig({
+  const AppConfig({
     required this.baseUrl,
     this.connectTimeoutMs = 15000,
     this.receiveTimeoutMs = 15000,
     this.sendTimeoutMs = 15000,
   });
 
-  factory ApiConfig.fromEnvironment() {
+  factory AppConfig.fromEnvironment() {
     const String envBaseUrl = String.fromEnvironment('API_BASE_URL');
     const int envConnectTimeout = int.fromEnvironment(
       'CONNECT_TIMEOUT_MS',
@@ -31,10 +31,10 @@ class ApiConfig {
 
     String resolvedBaseUrl = envBaseUrl.trim();
     if (resolvedBaseUrl.isEmpty) {
-      resolvedBaseUrl = 'http://localhost:8000';
+      resolvedBaseUrl = 'http://10.38.164.131:8000';
     }
 
-    return ApiConfig(
+    return AppConfig(
       baseUrl: resolvedBaseUrl,
       connectTimeoutMs: envConnectTimeout,
       receiveTimeoutMs: envReceiveTimeout,

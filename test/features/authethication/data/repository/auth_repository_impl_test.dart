@@ -23,6 +23,10 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
     isEmailVerified: true,
   );
   bool signOutCalled = false;
+  String? lastSignOutRefreshToken;
+  String? lastSignOutAccessToken;
+  bool? tokensClearedBeforeRemoteSignOut;
+  _FakeTokenStorage? storageRef;
 
   @override
   Future<AuthSessionModel> register(RegistrationRequestModel model) async {
@@ -59,8 +63,18 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> signOut({bool global = false, String? refreshToken}) async {
+  Future<void> signOut({
+    bool global = false,
+    String? refreshToken,
+    String? accessToken,
+  }) async {
     signOutCalled = true;
+    lastSignOutRefreshToken = refreshToken;
+    lastSignOutAccessToken = accessToken;
+    if (storageRef != null) {
+      tokensClearedBeforeRemoteSignOut =
+          storageRef!.accessToken == null && storageRef!.refreshToken == null;
+    }
     if (errorToThrow != null) throw errorToThrow!;
   }
 }
@@ -139,6 +153,7 @@ void main() {
   });
 
   test('signOut calls backend logout and clears stored tokens', () async {
+    dataSource.storageRef = tokenStorage;
     tokenStorage.accessToken = 'token-abc';
     tokenStorage.refreshToken = 'refresh-xyz';
     final result = await repository.signOut();
@@ -147,6 +162,21 @@ void main() {
     expect(tokenStorage.accessToken, isNull);
     expect(tokenStorage.refreshToken, isNull);
     expect(dataSource.signOutCalled, isTrue);
+    expect(dataSource.lastSignOutRefreshToken, 'refresh-xyz');
+    expect(dataSource.lastSignOutAccessToken, 'token-abc');
+    expect(dataSource.tokensClearedBeforeRemoteSignOut, isTrue);
+  });
+
+  test('signOut clears local tokens even when backend logout fails', () async {
+    tokenStorage.accessToken = 'token-abc';
+    tokenStorage.refreshToken = 'refresh-xyz';
+    dataSource.errorToThrow = const NetworkException('offline');
+
+    final result = await repository.signOut();
+
+    expect(result.isLeft(), isTrue);
+    expect(tokenStorage.accessToken, isNull);
+    expect(tokenStorage.refreshToken, isNull);
   });
 
   test(

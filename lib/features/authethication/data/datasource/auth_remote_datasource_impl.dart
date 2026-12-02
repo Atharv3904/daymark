@@ -96,7 +96,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> signOut({bool global = false, String? refreshToken}) async {
+  Future<void> signOut({
+    bool global = false,
+    String? refreshToken,
+    String? accessToken,
+  }) async {
     try {
       await _client.dio.post(
         _signOutPath,
@@ -104,6 +108,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'global': global,
           'refresh_token': ?refreshToken,
         },
+        options: accessToken != null && accessToken.isNotEmpty
+            ? Options(
+                headers: <String, dynamic>{
+                  'Authorization': 'Bearer $accessToken',
+                },
+              )
+            : null,
       );
     } on DioException catch (e) {
       throw _mapToAuthException(DioClient.mapDioException(e));

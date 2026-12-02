@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:daymark_tracking/core/config/api_config.dart';
+import 'package:daymark_tracking/core/config/app_config.dart';
 import 'package:daymark_tracking/core/errors/exceptions/app_exception.dart';
 import 'package:daymark_tracking/core/network/dio_client.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
@@ -25,8 +25,8 @@ class _FakeTokenStorage implements TokenStorage {
 
 void main() {
   group('DioClient', () {
-    test('initializes BaseOptions from ApiConfig', () {
-      const ApiConfig config = ApiConfig(
+    test('initializes BaseOptions from AppConfig', () {
+      const AppConfig config = AppConfig(
         baseUrl: 'http://localhost:8000',
         connectTimeoutMs: 10000,
       );
@@ -128,26 +128,31 @@ void main() {
       },
     );
 
-    test('mapDioException maps 409 structured envelope to ConflictException', () {
-      final RequestOptions req = RequestOptions(path: '/api/v1/auth/register');
-      final DioException err = DioException(
-        requestOptions: req,
-        type: DioExceptionType.badResponse,
-        response: Response<dynamic>(
+    test(
+      'mapDioException maps 409 structured envelope to ConflictException',
+      () {
+        final RequestOptions req = RequestOptions(
+          path: '/api/v1/auth/register',
+        );
+        final DioException err = DioException(
           requestOptions: req,
-          statusCode: 409,
-          data: <String, dynamic>{
-            'success': false,
-            'message': 'An account with this email already exists.',
-            'error_code': 'USER_ALREADY_EXISTS',
-            'details': null,
-          },
-        ),
-      );
+          type: DioExceptionType.badResponse,
+          response: Response<dynamic>(
+            requestOptions: req,
+            statusCode: 409,
+            data: <String, dynamic>{
+              'success': false,
+              'message': 'An account with this email already exists.',
+              'error_code': 'USER_ALREADY_EXISTS',
+              'details': null,
+            },
+          ),
+        );
 
-      final AppException mapped = DioClient.mapDioException(err);
-      expect(mapped, isA<ConflictException>());
-      expect(mapped.message, 'An account with this email already exists.');
-    });
+        final AppException mapped = DioClient.mapDioException(err);
+        expect(mapped, isA<ConflictException>());
+        expect(mapped.message, 'An account with this email already exists.');
+      },
+    );
   });
 }
