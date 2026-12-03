@@ -3,49 +3,87 @@ import 'package:equatable/equatable.dart';
 import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
 import 'package:daymark_tracking/features/profile/domain/entity/profile_entity.dart';
 
-enum ProfileStatus { initial, loading, loaded, saving, error }
+sealed class ProfileState extends Equatable {
+  const ProfileState();
 
-class ProfileState extends Equatable {
-  final ProfileStatus status;
-  final ProfileEntity? profile;
-  final ProfileSettingsEntity? settings;
-  final AppFailure? failure;
-  final String? successMessage;
+  ProfileEntity? get currentProfile => switch (this) {
+    ProfileLoading(:final profile) => profile,
+    ProfileLoaded(:final profile) => profile,
+    ProfileSaving(:final profile) => profile,
+    ProfileActionSuccess(:final profile) => profile,
+    ProfileError(:final profile) => profile,
+    ProfileInitial() => null,
+  };
 
-  const ProfileState({
-    this.status = ProfileStatus.initial,
-    this.profile,
-    this.settings,
-    this.failure,
-    this.successMessage,
-  });
-
-  ProfileState copyWith({
-    ProfileStatus? status,
-    ProfileEntity? profile,
-    ProfileSettingsEntity? settings,
-    AppFailure? failure,
-    String? successMessage,
-    bool clearFailure = false,
-    bool clearSuccessMessage = false,
-  }) {
-    return ProfileState(
-      status: status ?? this.status,
-      profile: profile ?? this.profile,
-      settings: settings ?? this.settings,
-      failure: clearFailure ? null : (failure ?? this.failure),
-      successMessage: clearSuccessMessage
-          ? null
-          : (successMessage ?? this.successMessage),
-    );
-  }
+  ProfileSettingsEntity? get currentSettings => switch (this) {
+    ProfileLoading(:final settings) => settings,
+    ProfileLoaded(:final settings) => settings,
+    ProfileSaving(:final settings) => settings,
+    ProfileActionSuccess(:final settings) => settings,
+    ProfileError(:final settings) => settings,
+    ProfileInitial() => null,
+  };
 
   @override
-  List<Object?> get props => <Object?>[
-    status,
-    profile,
-    settings,
-    failure,
-    successMessage,
-  ];
+  List<Object?> get props => <Object?>[];
+}
+
+class ProfileInitial extends ProfileState {
+  const ProfileInitial();
+}
+
+class ProfileLoading extends ProfileState {
+  final ProfileEntity? profile;
+  final ProfileSettingsEntity? settings;
+
+  const ProfileLoading({this.profile, this.settings});
+
+  @override
+  List<Object?> get props => <Object?>[profile, settings];
+}
+
+class ProfileLoaded extends ProfileState {
+  final ProfileEntity profile;
+  final ProfileSettingsEntity settings;
+
+  const ProfileLoaded({required this.profile, required this.settings});
+
+  @override
+  List<Object?> get props => <Object?>[profile, settings];
+}
+
+class ProfileSaving extends ProfileState {
+  final ProfileEntity profile;
+  final ProfileSettingsEntity settings;
+
+  const ProfileSaving({required this.profile, required this.settings});
+
+  @override
+  List<Object?> get props => <Object?>[profile, settings];
+}
+
+class ProfileActionSuccess extends ProfileState {
+  final ProfileEntity profile;
+  final ProfileSettingsEntity settings;
+  final String message;
+
+  const ProfileActionSuccess({
+    required this.profile,
+    required this.settings,
+    required this.message,
+  });
+
+  @override
+  List<Object?> get props => <Object?>[profile, settings, message];
+}
+
+class ProfileError extends ProfileState {
+  final AppFailure failure;
+  final ProfileEntity? profile;
+  final ProfileSettingsEntity? settings;
+
+  const ProfileError({required this.failure, this.profile, this.settings});
+
+  @override
+  List<Object?> get props => <Object?>[failure, profile, settings];
 }

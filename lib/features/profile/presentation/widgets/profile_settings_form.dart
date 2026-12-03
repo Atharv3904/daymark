@@ -31,7 +31,7 @@ class _ProfileSettingsFormState extends State<ProfileSettingsForm> {
     final ProfileSettingsEntity? settings = context
         .read<ProfileCubit>()
         .state
-        .settings;
+        .currentSettings;
     if (settings != null) {
       _themePreference = settings.themePreference;
       _globalNotifications = settings.globalNotificationsEnabled;
@@ -71,14 +71,14 @@ class _ProfileSettingsFormState extends State<ProfileSettingsForm> {
   Widget build(BuildContext context) {
     return BlocConsumer<ProfileCubit, ProfileState>(
       listener: (BuildContext context, ProfileState state) {
-        if (state.status == ProfileStatus.error && state.failure != null) {
-          GlobalSnackbar.showError(state.failure!.message, context: context);
-        } else if (state.successMessage != null) {
-          GlobalSnackbar.showSuccess(state.successMessage!, context: context);
+        if (state is ProfileError) {
+          GlobalSnackbar.showError(state.failure.message, context: context);
+        } else if (state is ProfileActionSuccess) {
+          GlobalSnackbar.showSuccess(state.message, context: context);
         }
       },
       builder: (BuildContext context, ProfileState state) {
-        final bool isSaving = state.status == ProfileStatus.saving;
+        final bool isSaving = state is ProfileSaving;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[

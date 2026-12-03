@@ -18,65 +18,55 @@ class AuthBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.bgObsidian,
-      body: Stack(
-        children: <Widget>[
-          const _AmbientGlow(
-            alignment: Alignment.topRight,
-            color: Color(0x557B3FE4),
-            size: 280,
-          ),
-          const _AmbientGlow(
-            alignment: Alignment.bottomLeft,
-            color: Color(0x444C8DFF),
-            size: 320,
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (showBackButton)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: _GlassCircleButton(
-                        icon: Icons.chevron_left_rounded,
-                        onPressed:
-                            onBack ??
-                            () {
-                              if (context.canPop()) context.pop();
-                            },
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 44),
-                  const SizedBox(height: 12),
-                  child,
-                ],
+    return Theme(
+      data: AppTheme.darkTheme,
+      child: Scaffold(
+        backgroundColor: AppTheme.bgObsidian,
+        body: Stack(
+          children: <Widget>[
+            _buildAmbientGlow(
+              alignment: Alignment.topRight,
+              color: const Color(0x557B3FE4),
+              size: 280,
+            ),
+            _buildAmbientGlow(
+              alignment: Alignment.bottomLeft,
+              color: const Color(0x444C8DFF),
+              size: 320,
+            ),
+            SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (showBackButton)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildBackCircle(context),
+                      )
+                    else
+                      const SizedBox(height: 44),
+                    const SizedBox(height: 12),
+                    child,
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
-}
 
-class _AmbientGlow extends StatelessWidget {
-  final Alignment alignment;
-  final Color color;
-  final double size;
-
-  const _AmbientGlow({
-    required this.alignment,
-    required this.color,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildAmbientGlow({
+    required Alignment alignment,
+    required Color color,
+    required double size,
+  }) {
     return Align(
       alignment: alignment,
       child: Container(
@@ -89,18 +79,14 @@ class _AmbientGlow extends StatelessWidget {
       ),
     );
   }
-}
 
-class _GlassCircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  const _GlassCircleButton({required this.icon, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildBackCircle(BuildContext context) {
     return InkWell(
-      onTap: onPressed,
+      onTap:
+          onBack ??
+          () {
+            if (context.canPop()) context.pop();
+          },
       borderRadius: BorderRadius.circular(22),
       child: Container(
         width: 44,
@@ -110,7 +96,11 @@ class _GlassCircleButton extends StatelessWidget {
           color: AppTheme.glassFill,
           border: Border.all(color: AppTheme.glassBorder),
         ),
-        child: Icon(icon, color: AppTheme.textPrimary, size: 24),
+        child: const Icon(
+          Icons.chevron_left_rounded,
+          color: AppTheme.textPrimary,
+          size: 24,
+        ),
       ),
     );
   }

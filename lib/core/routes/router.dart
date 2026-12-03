@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:daymark_tracking/core/get_it/get_injection.dart';
+import 'package:daymark_tracking/core/present/widgets/feature_placeholder_page.dart';
 import 'package:daymark_tracking/core/present/widgets/main_navigation_shell.dart';
 import 'package:daymark_tracking/core/routes/routes.dart';
 import 'package:daymark_tracking/core/routes/routes_name.dart';
@@ -10,13 +13,15 @@ import 'package:daymark_tracking/features/authethication/presentation/cubit/auth
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_state.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/email_verification_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/forgot_password_page.dart';
-import 'package:daymark_tracking/features/authethication/presentation/pages/home_placeholder_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/login_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/registration_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/reset_password_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/splash_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/verification_pending_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/welcome_page.dart';
+import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
+import 'package:daymark_tracking/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:daymark_tracking/features/dashboard/presentation/widgets/dashboard_loading_skeleton.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/change_password_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/profile_page.dart';
@@ -89,7 +94,27 @@ class AppRouter {
                 GoRoute(
                   name: RouteNames.home,
                   path: AppRoutes.home,
-                  builder: (_, _) => const HomePlaceholderPage(),
+                  builder: (BuildContext context, _) {
+                    final DashboardCubit? cubit = context
+                        .read<DashboardCubit?>();
+                    if (cubit != null) {
+                      return const DashboardPage();
+                    }
+                    if (getIt.isRegistered<DashboardCubit>()) {
+                      return BlocProvider<DashboardCubit>(
+                        create: (_) => getIt<DashboardCubit>()..loadDashboard(),
+                        child: const DashboardPage(),
+                      );
+                    }
+                    return const Scaffold(
+                      body: SafeArea(
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.all(20),
+                          child: DashboardLoadingSkeleton(),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

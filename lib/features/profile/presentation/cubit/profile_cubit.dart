@@ -1,5 +1,7 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
 import 'package:daymark_tracking/features/profile/domain/entity/profile_entity.dart';
 import 'package:daymark_tracking/features/profile/domain/params/profile_params.dart';
@@ -28,215 +30,150 @@ class ProfileCubit extends Cubit<ProfileState> {
     this._getProfileSettingsUseCase,
     this._updateProfileSettingsUseCase,
     this._themeCubit,
-  ) : super(const ProfileState());
+  ) : super(const ProfileInitial());
 
   Future<void> loadProfile() async {
-    if (state.status == ProfileStatus.loading) return;
+    if (state is ProfileLoading) return;
     emit(
-      state.copyWith(
-        status: ProfileStatus.loading,
-        clearFailure: true,
-        clearSuccessMessage: true,
+      ProfileLoading(
+        profile: state.currentProfile,
+        settings: state.currentSettings,
       ),
     );
 
     final profileResult = await _getProfileUseCase.execute();
     final settingsResult = await _getProfileSettingsUseCase.execute();
 
-    ProfileEntity? loadedProfile = state.profile;
-    ProfileSettingsEntity? loadedSettings = state.settings;
+    ProfileEntity? loadedProfile = state.currentProfile;
+    ProfileSettingsEntity? loadedSettings = state.currentSettings;
 
-    final firstFailure = profileResult.fold((f) => f, (p) {
+    final AppFailure? profileFailure = profileResult.fold((f) => f, (p) {
       loadedProfile = p;
       return null;
     });
 
-    if (firstFailure != null) {
+    if (profileFailure != null || loadedProfile == null) {
       emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          failure: firstFailure,
-          clearSuccessMessage: true,
+        ProfileError(
+          failure: profileFailure ?? const ServerFailure(),
+          profile: loadedProfile,
+          settings: loadedSettings,
         ),
       );
       return;
     }
 
-    final settingsFailure = settingsResult.fold((f) => f, (s) {
+    final AppFailure? settingsFailure = settingsResult.fold((f) => f, (s) {
       loadedSettings = s;
       return null;
     });
 
-    if (loadedProfile != null) {
-      _themeCubit.setThemePreference(
-        loadedSettings?.themePreference ?? loadedProfile!.themePreference,
-      );
-    }
+    _themeCubit.setThemePreference(
+      loadedSettings?.themePreference ?? loadedProfile!.themePreference,
+    );
 
-    if (settingsFailure != null) {
+    if (settingsFailure != null || loadedSettings == null) {
       emit(
-        state.copyWith(
-          status: ProfileStatus.error,
+        ProfileError(
+          failure: settingsFailure ?? const ServerFailure(),
           profile: loadedProfile,
-          failure: settingsFailure,
-          clearSuccessMessage: true,
+          settings: loadedSettings,
         ),
       );
       return;
     }
 
-    emit(
-      state.copyWith(
-        status: ProfileStatus.loaded,
-        profile: loadedProfile,
-        settings: loadedSettings,
-        clearFailure: true,
-        clearSuccessMessage: true,
-      ),
+    emit(ProfileLoaded(profile: loadedProfile!, settings: loadedSettings!));
+  }
+
+  Future<void> updateProfile(UpdateProfileParams params) {
+    return _runProfileMutation(
+      action: () => _updateProfileUseCase.execute(params),
+      successMessage: 'Profile updated.',
+      syncSettings: (ProfileEntity profile, ProfileSettingsEntity settings) =>
+          ProfileSettingsEntity(
+            timezone: profile.timezone,
+            themePreference: settings.themePreference,
+            globalNotificationsEnabled: settings.globalNotificationsEnabled,
+            dailyReminderEnabled: settings.dailyReminderEnabled,
+            dailyReminderTime: settings.dailyReminderTime,
+          ),
     );
   }
 
-  Future<void> updateProfile(UpdateProfileParams params) async {
-    if (state.status == ProfileStatus.saving) return;
-    emit(
-      state.copyWith(
-        status: ProfileStatus.saving,
-        clearFailure: true,
-        clearSuccessMessage: true,
-      ),
+  Future<void> uploadPhoto(UploadProfilePhotoParams params) {
+    return _runProfileMutation(
+      action: () => _uploadProfilePhotoUseCase.execute(params),
+      successMessage: 'Profile photo updated.',
     );
+  }
 
-    final result = await _updateProfileUseCase.execute(params);
+  Future<void> deletePhoto() {
+    return _runProfileMutation(
+      action: () => _deleteProfilePhotoUseCase.execute(),
+      successMessage: 'Profile photo removed.',
+    );
+  }
+
+  Future<void> updateSettings(UpdateProfileSettingsParams params) async {
+    if (state is ProfileSaving) return;
+    final ProfileEntity? profile = state.currentProfile;
+    final ProfileSettingsEntity? settings = state.currentSettings;
+    if (profile == null || settings == null) return;
+
+    emit(ProfileSaving(profile: profile, settings: settings));
+    final result = await _updateProfileSettingsUseCase.execute(params);
     result.fold(
       (failure) => emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          failure: failure,
-          clearSuccessMessage: true,
-        ),
+        ProfileError(failure: failure, profile: profile, settings: settings),
       ),
-      (profile) {
-        final ProfileSettingsEntity? updatedSettings = state.settings == null
-            ? null
-            : ProfileSettingsEntity(
-                timezone: profile.timezone,
-                themePreference: state.settings!.themePreference,
-                globalNotificationsEnabled:
-                    state.settings!.globalNotificationsEnabled,
-                dailyReminderEnabled: state.settings!.dailyReminderEnabled,
-                dailyReminderTime: state.settings!.dailyReminderTime,
-              );
+      (updatedSettings) {
+        _themeCubit.setThemePreference(updatedSettings.themePreference);
+        final ProfileEntity updatedProfile = ProfileEntity(
+          userId: profile.userId,
+          email: profile.email,
+          fullName: profile.fullName,
+          profilePhotoUrl: profile.profilePhotoUrl,
+          timezone: updatedSettings.timezone,
+          themePreference: updatedSettings.themePreference,
+        );
         emit(
-          state.copyWith(
-            status: ProfileStatus.loaded,
-            profile: profile,
+          ProfileActionSuccess(
+            profile: updatedProfile,
             settings: updatedSettings,
-            successMessage: 'Profile updated.',
-            clearFailure: true,
+            message: 'Settings saved.',
           ),
         );
       },
     );
   }
 
-  Future<void> uploadPhoto(UploadProfilePhotoParams params) async {
-    if (state.status == ProfileStatus.saving) return;
-    emit(
-      state.copyWith(
-        status: ProfileStatus.saving,
-        clearFailure: true,
-        clearSuccessMessage: true,
-      ),
-    );
+  Future<void> _runProfileMutation({
+    required Future<Either<AppFailure, ProfileEntity>> Function() action,
+    required String successMessage,
+    ProfileSettingsEntity Function(ProfileEntity, ProfileSettingsEntity)?
+    syncSettings,
+  }) async {
+    if (state is ProfileSaving) return;
+    final ProfileEntity? profile = state.currentProfile;
+    final ProfileSettingsEntity? settings = state.currentSettings;
+    if (profile == null || settings == null) return;
 
-    final result = await _uploadProfilePhotoUseCase.execute(params);
+    emit(ProfileSaving(profile: profile, settings: settings));
+    final result = await action();
     result.fold(
       (failure) => emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          failure: failure,
-          clearSuccessMessage: true,
-        ),
+        ProfileError(failure: failure, profile: profile, settings: settings),
       ),
-      (profile) => emit(
-        state.copyWith(
-          status: ProfileStatus.loaded,
-          profile: profile,
-          successMessage: 'Profile photo updated.',
-          clearFailure: true,
-        ),
-      ),
-    );
-  }
-
-  Future<void> deletePhoto() async {
-    if (state.status == ProfileStatus.saving) return;
-    emit(
-      state.copyWith(
-        status: ProfileStatus.saving,
-        clearFailure: true,
-        clearSuccessMessage: true,
-      ),
-    );
-
-    final result = await _deleteProfilePhotoUseCase.execute();
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          failure: failure,
-          clearSuccessMessage: true,
-        ),
-      ),
-      (profile) => emit(
-        state.copyWith(
-          status: ProfileStatus.loaded,
-          profile: profile,
-          successMessage: 'Profile photo removed.',
-          clearFailure: true,
-        ),
-      ),
-    );
-  }
-
-  Future<void> updateSettings(UpdateProfileSettingsParams params) async {
-    if (state.status == ProfileStatus.saving) return;
-    emit(
-      state.copyWith(
-        status: ProfileStatus.saving,
-        clearFailure: true,
-        clearSuccessMessage: true,
-      ),
-    );
-
-    final result = await _updateProfileSettingsUseCase.execute(params);
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          failure: failure,
-          clearSuccessMessage: true,
-        ),
-      ),
-      (settings) {
-        _themeCubit.setThemePreference(settings.themePreference);
-        final ProfileEntity? updatedProfile = state.profile == null
-            ? null
-            : ProfileEntity(
-                userId: state.profile!.userId,
-                email: state.profile!.email,
-                fullName: state.profile!.fullName,
-                profilePhotoUrl: state.profile!.profilePhotoUrl,
-                timezone: settings.timezone,
-                themePreference: settings.themePreference,
-              );
+      (updatedProfile) {
+        final ProfileSettingsEntity nextSettings = syncSettings != null
+            ? syncSettings(updatedProfile, settings)
+            : settings;
         emit(
-          state.copyWith(
-            status: ProfileStatus.loaded,
+          ProfileActionSuccess(
             profile: updatedProfile,
-            settings: settings,
-            successMessage: 'Settings saved.',
-            clearFailure: true,
+            settings: nextSettings,
+            message: successMessage,
           ),
         );
       },

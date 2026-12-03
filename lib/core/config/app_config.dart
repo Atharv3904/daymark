@@ -31,7 +31,7 @@ class AppConfig {
 
     String resolvedBaseUrl = envBaseUrl.trim();
     if (resolvedBaseUrl.isEmpty) {
-      resolvedBaseUrl = 'http://10.105.147.129:8000';
+      resolvedBaseUrl = 'http://192.168.0.105:8000';
     }
 
     return AppConfig(

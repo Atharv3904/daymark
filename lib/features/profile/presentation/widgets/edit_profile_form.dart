@@ -38,7 +38,10 @@ class _EditProfileFormState extends State<EditProfileForm> {
   @override
   void initState() {
     super.initState();
-    final ProfileEntity? profile = context.read<ProfileCubit>().state.profile;
+    final ProfileEntity? profile = context
+        .read<ProfileCubit>()
+        .state
+        .currentProfile;
     if (profile != null) {
       _nameController.text = profile.fullName ?? '';
       _emailController.text = profile.email;
@@ -80,16 +83,16 @@ class _EditProfileFormState extends State<EditProfileForm> {
 
     return BlocConsumer<ProfileCubit, ProfileState>(
       listener: (BuildContext context, ProfileState state) {
-        if (state.status == ProfileStatus.error && state.failure != null) {
-          GlobalSnackbar.showError(state.failure!.message, context: context);
-        } else if (state.successMessage != null) {
-          GlobalSnackbar.showSuccess(state.successMessage!, context: context);
+        if (state is ProfileError) {
+          GlobalSnackbar.showError(state.failure.message, context: context);
+        } else if (state is ProfileActionSuccess) {
+          GlobalSnackbar.showSuccess(state.message, context: context);
           Navigator.of(context).maybePop();
         }
       },
       builder: (BuildContext context, ProfileState state) {
-        final bool isSaving = state.status == ProfileStatus.saving;
-        final ProfileEntity? profile = state.profile;
+        final bool isSaving = state is ProfileSaving;
+        final ProfileEntity? profile = state.currentProfile;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -117,10 +120,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const _FieldLabel(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Full Name',
-                    ),
+                    _buildFieldLabel(Icons.person_outline_rounded, 'Full Name'),
                     const SizedBox(height: 8),
                     GlassTextField(
                       controller: _nameController,
@@ -135,10 +135,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    const _FieldLabel(
-                      icon: Icons.mail_outline_rounded,
-                      label: 'Email',
-                    ),
+                    _buildFieldLabel(Icons.mail_outline_rounded, 'Email'),
                     const SizedBox(height: 8),
                     GlassTextField(
                       controller: _emailController,
@@ -147,10 +144,7 @@ class _EditProfileFormState extends State<EditProfileForm> {
                       readOnly: true,
                     ),
                     const SizedBox(height: 16),
-                    const _FieldLabel(
-                      icon: Icons.public_rounded,
-                      label: 'Timezone',
-                    ),
+                    _buildFieldLabel(Icons.public_rounded, 'Timezone'),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       initialValue: _selectedTimezone,
@@ -188,16 +182,8 @@ class _EditProfileFormState extends State<EditProfileForm> {
       },
     );
   }
-}
 
-class _FieldLabel extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _FieldLabel({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildFieldLabel(IconData icon, String label) {
     return Row(
       children: <Widget>[
         Icon(icon, size: 17),

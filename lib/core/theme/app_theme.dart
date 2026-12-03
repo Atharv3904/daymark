@@ -11,9 +11,9 @@ class AppTheme {
   static const Color accentPurple = Color(0xFF9E5CFF);
   static const Color accentIceBlue = Color(0xFFBBD3FA);
 
-  static const Color glassFill = Color(0x18FFFFFF);
-  static const Color glassInputFill = Color(0x14FFFFFF);
-  static const Color glassBorder = Color(0x38FFFFFF);
+  static const Color glassFill = Color(0x1E3D5AFE);
+  static const Color glassInputFill = Color(0x241B274D);
+  static const Color glassBorder = Color(0x5293B4FF);
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFB3BED6);
   static const Color errorColor = Color(0xFFFF6B7A);
@@ -32,10 +32,16 @@ class AppTheme {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: <Color>[Color(0x24FFFFFF), Color(0x0CFFFFFF)],
+        colors: <Color>[Color(0x2E4C8DFF), Color(0x1F9E5CFF)],
       ),
-      border: Border.all(color: glassBorder, width: 1.1),
+      border: Border.all(color: glassBorder, width: 1.2),
       boxShadow: const <BoxShadow>[
+        BoxShadow(
+          color: Color(0x334C8DFF),
+          blurRadius: 28,
+          spreadRadius: -4,
+          offset: Offset(0, 12),
+        ),
         BoxShadow(
           color: Color(0x55000000),
           blurRadius: 32,

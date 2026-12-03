@@ -13,6 +13,7 @@ import 'package:daymark_tracking/features/profile/domain/entity/profile_entity.d
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_state.dart';
 import 'package:daymark_tracking/features/profile/presentation/widgets/profile_avatar.dart';
+import 'package:daymark_tracking/features/profile/presentation/widgets/profile_menu_card.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -28,7 +29,7 @@ class _ProfilePageState extends State<ProfilePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final ProfileCubit cubit = context.read<ProfileCubit>();
-      if (cubit.state.status == ProfileStatus.initial) {
+      if (cubit.state is ProfileInitial) {
         cubit.loadProfile();
       }
     });
@@ -55,21 +56,22 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: BlocConsumer<ProfileCubit, ProfileState>(
         listener: (BuildContext context, ProfileState state) {
-          if (state.status == ProfileStatus.error && state.failure != null) {
-            GlobalSnackbar.showError(state.failure!.message, context: context);
-          } else if (state.successMessage != null) {
-            GlobalSnackbar.showSuccess(state.successMessage!, context: context);
+          if (state is ProfileError) {
+            GlobalSnackbar.showError(state.failure.message, context: context);
+          } else if (state is ProfileActionSuccess) {
+            GlobalSnackbar.showSuccess(state.message, context: context);
           }
         },
         builder: (BuildContext context, ProfileState state) {
-          if (state.status == ProfileStatus.loading && state.profile == null) {
+          final ProfileEntity? profile = state.currentProfile;
+          if (state is ProfileLoading && profile == null) {
             return const Padding(
               padding: EdgeInsets.only(top: 120),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
             );
           }
 
-          if (state.status == ProfileStatus.error && state.profile == null) {
+          if (state is ProfileError && profile == null) {
             return GlassCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,10 +82,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    state.failure?.message ?? 'Please try again.',
-                    textAlign: TextAlign.center,
-                  ),
+                  Text(state.failure.message, textAlign: TextAlign.center),
                   const SizedBox(height: 20),
                   GradientSubmitButton(
                     label: 'Retry',
@@ -94,7 +93,6 @@ class _ProfilePageState extends State<ProfilePage> {
             );
           }
 
-          final ProfileEntity? profile = state.profile;
           if (profile == null) {
             return const SizedBox.shrink();
           }
@@ -143,47 +141,40 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
               const SizedBox(height: 20),
-              GlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Column(
-                  children: <Widget>[
-                    _ProfileMenuItem(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Account',
-                      onTap: () => context.push(AppRoutes.editProfile),
+              ProfileMenuCard(
+                items: <ProfileMenuOption>[
+                  ProfileMenuOption(
+                    icon: Icons.person_outline_rounded,
+                    label: 'Account',
+                    onTap: () => context.push(AppRoutes.editProfile),
+                  ),
+                  ProfileMenuOption(
+                    icon: Icons.settings_outlined,
+                    label: 'Settings',
+                    onTap: () => context.push(AppRoutes.profileSettings),
+                  ),
+                  ProfileMenuOption(
+                    icon: Icons.notifications_none_rounded,
+                    label: 'Notifications',
+                    onTap: () => context.push(AppRoutes.profileSettings),
+                  ),
+                  ProfileMenuOption(
+                    icon: Icons.help_outline_rounded,
+                    label: 'Help & Support',
+                    onTap: () => GlobalSnackbar.showInfo(
+                      'Support resources are coming soon.',
+                      context: context,
                     ),
-                    const _MenuDivider(),
-                    _ProfileMenuItem(
-                      icon: Icons.settings_outlined,
-                      label: 'Settings',
-                      onTap: () => context.push(AppRoutes.profileSettings),
+                  ),
+                  ProfileMenuOption(
+                    icon: Icons.info_outline_rounded,
+                    label: 'About DayMark',
+                    onTap: () => GlobalSnackbar.showInfo(
+                      'DayMark Personal Productivity Tracker v1.0.0',
+                      context: context,
                     ),
-                    const _MenuDivider(),
-                    _ProfileMenuItem(
-                      icon: Icons.notifications_none_rounded,
-                      label: 'Notifications',
-                      onTap: () => context.push(AppRoutes.profileSettings),
-                    ),
-                    const _MenuDivider(),
-                    _ProfileMenuItem(
-                      icon: Icons.help_outline_rounded,
-                      label: 'Help & Support',
-                      onTap: () => GlobalSnackbar.showInfo(
-                        'Support resources are coming soon.',
-                        context: context,
-                      ),
-                    ),
-                    const _MenuDivider(),
-                    _ProfileMenuItem(
-                      icon: Icons.info_outline_rounded,
-                      label: 'About DayMark',
-                      onTap: () => GlobalSnackbar.showInfo(
-                        'DayMark Personal Productivity Tracker v1.0.0',
-                        context: context,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
               GradientSubmitButton(
@@ -194,43 +185,6 @@ class _ProfilePageState extends State<ProfilePage> {
           );
         },
       ),
-    );
-  }
-}
-
-class _ProfileMenuItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ProfileMenuItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, size: 22),
-      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
-      trailing: const Icon(Icons.chevron_right_rounded, size: 22),
-      onTap: onTap,
-    );
-  }
-}
-
-class _MenuDivider extends StatelessWidget {
-  const _MenuDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.6,
-      indent: 16,
-      endIndent: 16,
-      color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
     );
   }
 }

@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:daymark_tracking/core/present/widgets/daymark_scaffold.dart';
-import 'package:daymark_tracking/core/present/widgets/glass_card.dart';
-
 /// Shared 5-tab persistent bottom navigation shell per `bottom_navbar.md`.
 class MainNavigationShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
@@ -49,38 +46,6 @@ class MainNavigationShell extends StatelessWidget {
             label: 'Profile',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Minimal placeholder screen for unimplemented bottom-navigation tabs.
-class FeaturePlaceholderPage extends StatelessWidget {
-  final String title;
-  final String subtitle;
-
-  const FeaturePlaceholderPage({
-    super.key,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DayMarkScaffold(
-      child: GlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            Text(subtitle, textAlign: TextAlign.center),
-          ],
-        ),
       ),
     );
   }

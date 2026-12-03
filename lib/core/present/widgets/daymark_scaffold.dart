@@ -28,14 +28,14 @@ class DayMarkScaffold extends StatelessWidget {
       body: Stack(
         children: <Widget>[
           if (isDark) ...<Widget>[
-            const _AmbientGlow(
+            _buildAmbientGlow(
               alignment: Alignment.topRight,
-              color: Color(0x557B3FE4),
+              color: const Color(0x557B3FE4),
               size: 280,
             ),
-            const _AmbientGlow(
+            _buildAmbientGlow(
               alignment: Alignment.bottomLeft,
-              color: Color(0x444C8DFF),
+              color: const Color(0x444C8DFF),
               size: 320,
             ),
           ],
@@ -46,12 +46,7 @@ class DayMarkScaffold extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   if (showBackButton || title != null || trailingAction != null)
-                    _HeaderBar(
-                      title: title,
-                      showBackButton: showBackButton,
-                      onBack: onBack,
-                      trailingAction: trailingAction,
-                    ),
+                    _buildHeaderBar(context, isDark),
                   const SizedBox(height: 12),
                   child,
                 ],
@@ -62,31 +57,33 @@ class DayMarkScaffold extends StatelessWidget {
       ),
     );
   }
-}
 
-class _HeaderBar extends StatelessWidget {
-  final String? title;
-  final bool showBackButton;
-  final VoidCallback? onBack;
-  final Widget? trailingAction;
-
-  const _HeaderBar({
-    this.title,
-    required this.showBackButton,
-    this.onBack,
-    this.trailingAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildHeaderBar(BuildContext context, bool isDark) {
     return SizedBox(
       height: 44,
       child: Row(
         children: <Widget>[
           if (showBackButton)
-            _GlassIconCircle(
-              icon: Icons.chevron_left_rounded,
-              onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark
+                    ? AppTheme.glassFill
+                    : Theme.of(context).colorScheme.surface,
+                border: Border.all(
+                  color: isDark
+                      ? AppTheme.glassBorder
+                      : Theme.of(context).colorScheme.primary
+                            .withValues(alpha: 0.2),
+                ),
+              ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.chevron_left_rounded, size: 24),
+                onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+              ),
             )
           else if (title != null)
             Text(
@@ -113,53 +110,12 @@ class _HeaderBar extends StatelessWidget {
       ),
     );
   }
-}
 
-class _GlassIconCircle extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  const _GlassIconCircle({required this.icon, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: 42,
-      height: 42,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isDark
-            ? AppTheme.glassFill
-            : Theme.of(context).colorScheme.surface,
-        border: Border.all(
-          color: isDark
-              ? AppTheme.glassBorder
-              : Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-        ),
-      ),
-      child: IconButton(
-        padding: EdgeInsets.zero,
-        icon: Icon(icon, size: 24),
-        onPressed: onPressed,
-      ),
-    );
-  }
-}
-
-class _AmbientGlow extends StatelessWidget {
-  final Alignment alignment;
-  final Color color;
-  final double size;
-
-  const _AmbientGlow({
-    required this.alignment,
-    required this.color,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildAmbientGlow({
+    required Alignment alignment,
+    required Color color,
+    required double size,
+  }) {
     return Align(
       alignment: alignment,
       child: Container(

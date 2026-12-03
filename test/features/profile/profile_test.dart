@@ -213,15 +213,31 @@ void main() {
   test(
     'ProfileCubit loads, updates profile, photo, and syncs ThemeCubit',
     () async {
-      await profileCubit.loadProfile();
-      expect(profileCubit.state.status, ProfileStatus.loaded);
-      expect(profileCubit.state.profile?.isIncomplete, isTrue);
+      expect(profileCubit.state, const ProfileInitial());
 
+      final Future<void> loadStreamCheck = expectLater(
+        profileCubit.stream,
+        emitsInOrder(<Matcher>[isA<ProfileLoading>(), isA<ProfileLoaded>()]),
+      );
+      await profileCubit.loadProfile();
+      await loadStreamCheck;
+      expect(profileCubit.state, isA<ProfileLoaded>());
+      expect(profileCubit.state.currentProfile?.isIncomplete, isTrue);
+
+      final Future<void> updateStreamCheck = expectLater(
+        profileCubit.stream,
+        emitsInOrder(<Matcher>[
+          isA<ProfileSaving>(),
+          isA<ProfileActionSuccess>(),
+        ]),
+      );
       await profileCubit.updateProfile(
         const UpdateProfileParams(fullName: 'Atharv', timezone: 'UTC'),
       );
-      expect(profileCubit.state.profile?.fullName, 'Atharv');
-      expect(profileCubit.state.profile?.timezone, 'UTC');
+      await updateStreamCheck;
+      expect(profileCubit.state, isA<ProfileActionSuccess>());
+      expect(profileCubit.state.currentProfile?.fullName, 'Atharv');
+      expect(profileCubit.state.currentProfile?.timezone, 'UTC');
 
       await profileCubit.updateSettings(
         const UpdateProfileSettingsParams(
@@ -230,8 +246,9 @@ void main() {
           dailyReminderTime: '08:30',
         ),
       );
+      expect(profileCubit.state, isA<ProfileActionSuccess>());
       expect(themeCubit.state, ThemeMode.dark);
-      expect(profileCubit.state.settings?.dailyReminderTime, '08:30');
+      expect(profileCubit.state.currentSettings?.dailyReminderTime, '08:30');
 
       await profileCubit.uploadPhoto(
         const UploadProfilePhotoParams(
@@ -239,13 +256,49 @@ void main() {
           fileName: 'a.png',
         ),
       );
+      expect(profileCubit.state, isA<ProfileActionSuccess>());
       expect(
-        profileCubit.state.profile?.profilePhotoUrl,
+        profileCubit.state.currentProfile?.profilePhotoUrl,
         'https://cdn.example.test/avatar.png',
       );
 
       await profileCubit.deletePhoto();
-      expect(profileCubit.state.profile?.profilePhotoUrl, isNull);
+      expect(profileCubit.state, isA<ProfileActionSuccess>());
+      expect(profileCubit.state.currentProfile?.profilePhotoUrl, isNull);
+
+      dataSource.error = const NetworkException();
+      await profileCubit.updateProfile(
+        const UpdateProfileParams(fullName: 'Should Not Overwrite'),
+      );
+      expect(profileCubit.state, isA<ProfileError>());
+      expect(
+        (profileCubit.state as ProfileError).failure,
+        const NetworkFailure(),
+      );
+      expect(profileCubit.state.currentProfile?.fullName, 'Atharv');
+      expect(profileCubit.state.currentSettings?.dailyReminderTime, '08:30');
+
+      final ProfileEntity loadedProfile = profileCubit.state.currentProfile!;
+      final ProfileSettingsEntity loadedSettings =
+          profileCubit.state.currentSettings!;
+      expect(
+        ProfileLoaded(profile: loadedProfile, settings: loadedSettings),
+        equals(ProfileLoaded(profile: loadedProfile, settings: loadedSettings)),
+      );
+      expect(
+        ProfileError(
+          failure: const NetworkFailure(),
+          profile: loadedProfile,
+          settings: loadedSettings,
+        ),
+        equals(
+          ProfileError(
+            failure: const NetworkFailure(),
+            profile: loadedProfile,
+            settings: loadedSettings,
+          ),
+        ),
+      );
     },
   );
 
@@ -365,7 +418,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Atharv Updated');
     await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
-    expect(profileCubit.state.profile?.fullName, 'Atharv Updated');
+    expect(profileCubit.state.currentProfile?.fullName, 'Atharv Updated');
 
     await tester.pumpWidget(
       BlocProvider<ProfileCubit>.value(
@@ -379,7 +432,7 @@ void main() {
     await tester.ensureVisible(find.text('Save Settings'));
     await tester.tap(find.text('Save Settings'));
     await tester.pumpAndSettle();
-    expect(profileCubit.state.status, ProfileStatus.loaded);
+    expect(profileCubit.state, isA<ProfileActionSuccess>());
 
     await tester.pumpWidget(const MaterialApp(home: ChangePasswordPage()));
     await tester.pumpAndSettle();

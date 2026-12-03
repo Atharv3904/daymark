@@ -9,6 +9,7 @@ import 'package:daymark_tracking/core/theme/app_theme.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_state.dart';
+import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
 
 Future<void> main() async {
@@ -29,6 +30,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
   late final AuthSessionCubit _sessionCubit;
   late final ThemeCubit _themeCubit;
   late final ProfileCubit _profileCubit;
+  late final DashboardCubit _dashboardCubit;
   late final AppRouter _appRouter;
   late final DeepLinkService _deepLinkService;
 
@@ -38,6 +40,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
     _sessionCubit = getIt<AuthSessionCubit>();
     _themeCubit = getIt<ThemeCubit>();
     _profileCubit = getIt<ProfileCubit>();
+    _dashboardCubit = getIt<DashboardCubit>();
     _appRouter = AppRouter(_sessionCubit);
     _deepLinkService = DeepLinkService(onRoute: _appRouter.handleDeepLinkRoute)
       ..init();
@@ -46,6 +49,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
   @override
   void dispose() {
     _deepLinkService.dispose();
+    _dashboardCubit.close();
     _profileCubit.close();
     _appRouter.dispose();
     super.dispose();
@@ -58,11 +62,13 @@ class _DayMarkAppState extends State<DayMarkApp> {
         BlocProvider<AuthSessionCubit>.value(value: _sessionCubit),
         BlocProvider<ThemeCubit>.value(value: _themeCubit),
         BlocProvider<ProfileCubit>.value(value: _profileCubit),
+        BlocProvider<DashboardCubit>.value(value: _dashboardCubit),
       ],
       child: BlocListener<AuthSessionCubit, AuthSessionState>(
         listener: (BuildContext context, AuthSessionState state) {
           if (state is AuthSessionAuthenticated) {
             _profileCubit.loadProfile();
+            _dashboardCubit.loadDashboard();
           } else if (state is AuthSessionUnauthenticated) {
             _themeCubit.resetToDefault();
           }

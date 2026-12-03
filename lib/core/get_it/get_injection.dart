@@ -18,6 +18,12 @@ import 'package:daymark_tracking/features/authethication/domain/usecases/sign_ou
 import 'package:daymark_tracking/features/authethication/domain/usecases/verify_email_usecase.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_form_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
+import 'package:daymark_tracking/features/dashboard/data/datasource/dashboard_remote_datasource.dart';
+import 'package:daymark_tracking/features/dashboard/data/datasource/dashboard_remote_datasource_impl.dart';
+import 'package:daymark_tracking/features/dashboard/data/repository/dashboard_repository_impl.dart';
+import 'package:daymark_tracking/features/dashboard/domain/repository/dashboard_repository.dart';
+import 'package:daymark_tracking/features/dashboard/domain/usecases/get_dashboard_usecase.dart';
+import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource.dart';
 import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource_impl.dart';
 import 'package:daymark_tracking/features/profile/data/repository/profile_repository_impl.dart';
@@ -148,5 +154,24 @@ void setupInjection() {
       getIt<UpdateProfileSettingsUseCase>(),
       getIt<ThemeCubit>(),
     ),
+  );
+
+  // Dashboard Data
+  getIt.registerLazySingleton<DashboardRemoteDataSource>(
+    () => DashboardRemoteDataSourceImpl(getIt<DioClient>()),
+  );
+
+  getIt.registerLazySingleton<DashboardRepository>(
+    () => DashboardRepositoryImpl(getIt<DashboardRemoteDataSource>()),
+  );
+
+  // Dashboard Use Cases
+  getIt.registerFactory<GetDashboardUseCase>(
+    () => GetDashboardUseCase(getIt<DashboardRepository>()),
+  );
+
+  // Dashboard Cubit
+  getIt.registerFactory<DashboardCubit>(
+    () => DashboardCubit(getIt<GetDashboardUseCase>()),
   );
 }
