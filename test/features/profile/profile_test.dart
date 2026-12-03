@@ -1,0 +1,407 @@
+import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:daymark_tracking/core/config/app_config.dart';
+import 'package:daymark_tracking/core/errors/exceptions/app_exception.dart';
+import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
+import 'package:daymark_tracking/core/network/dio_client.dart';
+import 'package:daymark_tracking/core/routes/router.dart';
+import 'package:daymark_tracking/core/storage/token_storage.dart';
+import 'package:daymark_tracking/core/theme/theme_cubit.dart';
+import 'package:daymark_tracking/features/authethication/domain/entity/auth_session_entity.dart';
+import 'package:daymark_tracking/features/authethication/domain/params/auth_params.dart';
+import 'package:daymark_tracking/features/authethication/domain/repository/auth_repository.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/check_session_usecase.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/sign_out_usecase.dart';
+import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
+import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource.dart';
+import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource_impl.dart';
+import 'package:daymark_tracking/features/profile/data/model/profile_model.dart';
+import 'package:daymark_tracking/features/profile/data/repository/profile_repository_impl.dart';
+import 'package:daymark_tracking/features/profile/domain/entity/profile_entity.dart';
+import 'package:daymark_tracking/features/profile/domain/params/profile_params.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/delete_profile_photo_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/get_profile_settings_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/get_profile_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/update_profile_settings_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/update_profile_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/upload_profile_photo_usecase.dart';
+import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:daymark_tracking/features/profile/presentation/cubit/profile_state.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/change_password_page.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/edit_profile_page.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/profile_settings_page.dart';
+
+class _FakeProfileDataSource implements ProfileRemoteDataSource {
+  AppException? error;
+  ProfileModel profile = const ProfileModel(
+    userId: 'u-1',
+    email: 'user@example.com',
+    fullName: null,
+    timezone: 'Asia/Kolkata',
+    themePreference: 'system',
+  );
+  ProfileSettingsModel settings = const ProfileSettingsModel(
+    timezone: 'Asia/Kolkata',
+    themePreference: 'system',
+    globalNotificationsEnabled: true,
+    dailyReminderEnabled: false,
+  );
+
+  @override
+  Future<ProfileModel> getProfile() async {
+    if (error != null) throw error!;
+    return profile;
+  }
+
+  @override
+  Future<ProfileModel> updateProfile(UpdateProfileParams params) async {
+    if (error != null) throw error!;
+    profile = ProfileModel(
+      userId: profile.userId,
+      email: profile.email,
+      fullName: params.fullName ?? profile.fullName,
+      profilePhotoUrl: profile.profilePhotoUrl,
+      timezone: params.timezone ?? profile.timezone,
+      themePreference: profile.themePreference,
+    );
+    return profile;
+  }
+
+  @override
+  Future<ProfileModel> uploadProfilePhoto(
+    UploadProfilePhotoParams params,
+  ) async {
+    if (error != null) throw error!;
+    profile = ProfileModel(
+      userId: profile.userId,
+      email: profile.email,
+      fullName: profile.fullName,
+      profilePhotoUrl: 'https://cdn.example.test/avatar.png',
+      timezone: profile.timezone,
+      themePreference: profile.themePreference,
+    );
+    return profile;
+  }
+
+  @override
+  Future<ProfileModel> deleteProfilePhoto() async {
+    if (error != null) throw error!;
+    profile = ProfileModel(
+      userId: profile.userId,
+      email: profile.email,
+      fullName: profile.fullName,
+      profilePhotoUrl: null,
+      timezone: profile.timezone,
+      themePreference: profile.themePreference,
+    );
+    return profile;
+  }
+
+  @override
+  Future<ProfileSettingsModel> getProfileSettings() async {
+    if (error != null) throw error!;
+    return settings;
+  }
+
+  @override
+  Future<ProfileSettingsModel> updateProfileSettings(
+    UpdateProfileSettingsParams params,
+  ) async {
+    if (error != null) throw error!;
+    settings = ProfileSettingsModel(
+      timezone: params.timezone ?? settings.timezone,
+      themePreference: params.themePreference ?? settings.themePreference,
+      globalNotificationsEnabled:
+          params.globalNotificationsEnabled ??
+          settings.globalNotificationsEnabled,
+      dailyReminderEnabled:
+          params.dailyReminderEnabled ?? settings.dailyReminderEnabled,
+      dailyReminderTime: params.dailyReminderTime ?? settings.dailyReminderTime,
+    );
+    return settings;
+  }
+}
+
+class _FakeAuthRepository implements AuthRepository {
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> checkSession() async {
+    return const Right(
+      AuthSessionEntity(isAuthenticated: true, isEmailVerified: true),
+    );
+  }
+
+  @override
+  Future<Either<AppFailure, void>> signOut({bool global = false}) async =>
+      const Right(null);
+
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> login(LoginParams params) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> register(
+    RegisterParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, void>> resetPassword(ResetPasswordParams params) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, void>> sendPasswordResetEmail(
+    ForgotPasswordParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> verifyEmail(
+    VerifyEmailParams params,
+  ) => throw UnimplementedError();
+}
+
+void main() {
+  late _FakeProfileDataSource dataSource;
+  late ProfileRepositoryImpl repository;
+  late ThemeCubit themeCubit;
+  late ProfileCubit profileCubit;
+
+  setUp(() {
+    dataSource = _FakeProfileDataSource();
+    repository = ProfileRepositoryImpl(dataSource);
+    themeCubit = ThemeCubit();
+    profileCubit = ProfileCubit(
+      GetProfileUseCase(repository),
+      UpdateProfileUseCase(repository),
+      UploadProfilePhotoUseCase(repository),
+      DeleteProfilePhotoUseCase(repository),
+      GetProfileSettingsUseCase(repository),
+      UpdateProfileSettingsUseCase(repository),
+      themeCubit,
+    );
+  });
+
+  tearDown(() async {
+    await profileCubit.close();
+    await themeCubit.close();
+  });
+
+  test('ProfileModel parses full_name and default timezone', () {
+    final ProfileEntity entity = ProfileModel.fromJson(<String, dynamic>{
+      'user_id': 'u-1',
+      'email': 'a@b.com',
+      'full_name': 'Atharv',
+    }).toEntity();
+
+    expect(entity.fullName, 'Atharv');
+    expect(entity.timezone, 'Asia/Kolkata');
+    expect(entity.themePreference, 'system');
+    expect(entity.isIncomplete, isFalse);
+  });
+
+  test(
+    'ProfileRepositoryImpl maps NetworkException to NetworkFailure',
+    () async {
+      dataSource.error = const NetworkException();
+      final result = await repository.getProfile();
+      expect(result, const Left<AppFailure, ProfileEntity>(NetworkFailure()));
+    },
+  );
+
+  test(
+    'ProfileCubit loads, updates profile, photo, and syncs ThemeCubit',
+    () async {
+      await profileCubit.loadProfile();
+      expect(profileCubit.state.status, ProfileStatus.loaded);
+      expect(profileCubit.state.profile?.isIncomplete, isTrue);
+
+      await profileCubit.updateProfile(
+        const UpdateProfileParams(fullName: 'Atharv', timezone: 'UTC'),
+      );
+      expect(profileCubit.state.profile?.fullName, 'Atharv');
+      expect(profileCubit.state.profile?.timezone, 'UTC');
+
+      await profileCubit.updateSettings(
+        const UpdateProfileSettingsParams(
+          themePreference: 'dark',
+          dailyReminderEnabled: true,
+          dailyReminderTime: '08:30',
+        ),
+      );
+      expect(themeCubit.state, ThemeMode.dark);
+      expect(profileCubit.state.settings?.dailyReminderTime, '08:30');
+
+      await profileCubit.uploadPhoto(
+        const UploadProfilePhotoParams(
+          filePath: '/tmp/a.png',
+          fileName: 'a.png',
+        ),
+      );
+      expect(
+        profileCubit.state.profile?.profilePhotoUrl,
+        'https://cdn.example.test/avatar.png',
+      );
+
+      await profileCubit.deletePhoto();
+      expect(profileCubit.state.profile?.profilePhotoUrl, isNull);
+    },
+  );
+
+  testWidgets('Bottom navigation renders 5 tabs and switches to Profile', (
+    WidgetTester tester,
+  ) async {
+    final _FakeAuthRepository authRepo = _FakeAuthRepository();
+    final AuthSessionCubit sessionCubit = AuthSessionCubit(
+      CheckSessionUseCase(authRepo),
+      SignOutUseCase(authRepo),
+    );
+    final AppRouter appRouter = AppRouter(sessionCubit);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: <BlocProvider<dynamic>>[
+          BlocProvider<AuthSessionCubit>.value(value: sessionCubit),
+          BlocProvider<ThemeCubit>.value(value: themeCubit),
+          BlocProvider<ProfileCubit>.value(value: profileCubit),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter.router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('Insights'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Complete Your Profile'), findsOneWidget);
+    expect(find.text('user@example.com'), findsOneWidget);
+
+    appRouter.dispose();
+    await sessionCubit.close();
+  });
+
+  test(
+    'ProfileRemoteDataSourceImpl parses profile and maps Dio errors',
+    () async {
+      final Dio customDio = Dio();
+      customDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest:
+              (RequestOptions options, RequestInterceptorHandler handler) {
+                if (options.path == '/api/v1/profile' &&
+                    options.method == 'GET') {
+                  handler.resolve(
+                    Response<dynamic>(
+                      requestOptions: options,
+                      statusCode: 200,
+                      data: <String, dynamic>{
+                        'user_id': 'u-1',
+                        'email': 'remote@example.com',
+                        'full_name': 'Remote User',
+                        'timezone': 'UTC',
+                        'theme_preference': 'dark',
+                      },
+                    ),
+                  );
+                  return;
+                }
+                handler.reject(
+                  DioException(
+                    requestOptions: options,
+                    type: DioExceptionType.badResponse,
+                    response: Response<dynamic>(
+                      requestOptions: options,
+                      statusCode: 422,
+                      data: <String, dynamic>{'message': 'Invalid timezone'},
+                    ),
+                  ),
+                );
+              },
+        ),
+      );
+
+      final DioClient client = DioClient(
+        config: const AppConfig(baseUrl: 'http://localhost:8000'),
+        tokenStorage: _FakeTokenStorage(),
+        customDio: customDio,
+        attachToken: false,
+      );
+      final ProfileRemoteDataSourceImpl remote = ProfileRemoteDataSourceImpl(
+        client,
+      );
+
+      final ProfileModel model = await remote.getProfile();
+      expect(model.email, 'remote@example.com');
+      expect(model.fullName, 'Remote User');
+
+      await expectLater(
+        remote.updateProfile(const UpdateProfileParams(timezone: 'Bad/Zone')),
+        throwsA(isA<ValidationException>()),
+      );
+    },
+  );
+
+  testWidgets('EditProfilePage and ProfileSettingsPage render and save', (
+    WidgetTester tester,
+  ) async {
+    await profileCubit.loadProfile();
+
+    await tester.pumpWidget(
+      BlocProvider<ProfileCubit>.value(
+        value: profileCubit,
+        child: const MaterialApp(home: EditProfilePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Profile'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Atharv Updated');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    expect(profileCubit.state.profile?.fullName, 'Atharv Updated');
+
+    await tester.pumpWidget(
+      BlocProvider<ProfileCubit>.value(
+        value: profileCubit,
+        child: const MaterialApp(home: ProfileSettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Profile Settings'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save Settings'));
+    await tester.tap(find.text('Save Settings'));
+    await tester.pumpAndSettle();
+    expect(profileCubit.state.status, ProfileStatus.loaded);
+
+    await tester.pumpWidget(const MaterialApp(home: ChangePasswordPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.text('Update your password'), findsOneWidget);
+    expect(find.text('At least 8 characters'), findsOneWidget);
+  });
+}
+
+class _FakeTokenStorage implements TokenStorage {
+  @override
+  Future<void> clearTokens() async {}
+
+  @override
+  Future<String?> getAccessToken() async => null;
+
+  @override
+  Future<String?> getRefreshToken() async => null;
+
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    String? refreshToken,
+  }) async {}
+}

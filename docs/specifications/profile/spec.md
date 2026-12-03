@@ -18,6 +18,7 @@ Load only relevant skills:
 - Dependency Injection
 - Security Review
 - Testing
+- etc
 
 3. Implementation Task
    Before implementation:
@@ -119,7 +120,7 @@ For each approved field define:
 - Persist the setting for the authenticated user.
 - Changes must be communicated to the shared Notification Service.
 - Exact default enabled state, default time, timezone policy, and behavior when permission is denied require approval.
-  7.4 Notification Preference UI States
+  7.4 Notification Preference UI States petrol
   Support applicable:
 - Loading preferences.
 - Loaded preferences.

@@ -29,8 +29,6 @@ class AuthRepositoryImpl implements AuthRepository {
         RegistrationRequestModel.fromParams(params),
       );
       await _persistTokensIfPresent(result);
-
-      // backend registration/profile boundary is confirmed.
       return Right(result.toEntity());
     } on AppException catch (e) {
       return Left(_mapExceptionToFailure(e));

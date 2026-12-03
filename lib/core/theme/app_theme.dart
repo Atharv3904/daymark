@@ -100,4 +100,66 @@ class AppTheme {
       ),
     );
   }
+
+  static ThemeData get lightTheme {
+    const Color lightBg = Color(0xFFF4F7FC);
+    const Color lightSurface = Color(0xFFFFFFFF);
+    const Color lightTextPrimary = Color(0xFF0F172A);
+    const Color lightTextSecondary = Color(0xFF475569);
+    const Color lightBorder = Color(0xFFD5DFEE);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: lightBg,
+      colorScheme: const ColorScheme.light(
+        primary: accentBlue,
+        secondary: accentPurple,
+        surface: lightSurface,
+        error: errorColor,
+        onPrimary: textPrimary,
+        onSecondary: textPrimary,
+        onSurface: lightTextPrimary,
+      ),
+      textTheme: const TextTheme(
+        headlineMedium: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          color: lightTextPrimary,
+          letterSpacing: -0.5,
+        ),
+        bodyMedium: TextStyle(fontSize: 15, color: lightTextSecondary),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: lightSurface,
+        hintStyle: const TextStyle(color: lightTextSecondary, fontSize: 15),
+        errorStyle: const TextStyle(color: errorColor, fontSize: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: lightBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: lightBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: accentBlue, width: 1.4),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: errorColor, width: 1.2),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: const BorderSide(color: errorColor, width: 1.4),
+        ),
+      ),
+    );
+  }
 }

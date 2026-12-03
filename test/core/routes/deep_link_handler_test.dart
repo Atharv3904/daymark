@@ -189,50 +189,53 @@ void main() {
     },
   );
 
-  testWidgets('AppRouter does not redirect to /splash or flash /home on signOut', (
-    WidgetTester tester,
-  ) async {
-    final _FakeAuthRepository repo = _FakeAuthRepository()
-      ..authenticated = true
-      ..signOutCompleter = Completer<void>();
-    final AuthSessionCubit sessionCubit = AuthSessionCubit(
-      CheckSessionUseCase(repo),
-      SignOutUseCase(repo),
-    );
-    final AppRouter appRouter = AppRouter(sessionCubit);
+  testWidgets(
+    'AppRouter does not redirect to /splash or flash /home on signOut',
+    (WidgetTester tester) async {
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = true
+        ..signOutCompleter = Completer<void>();
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
 
-    await tester.pumpWidget(
-      BlocProvider<AuthSessionCubit>.value(
-        value: sessionCubit,
-        child: MaterialApp.router(routerConfig: appRouter.router),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
 
-    final List<String> visitedPaths = <String>[];
-    void listener() {
-      visitedPaths.add(appRouter.router.routeInformationProvider.value.uri.path);
-    }
+      final List<String> visitedPaths = <String>[];
+      void listener() {
+        visitedPaths.add(
+          appRouter.router.routeInformationProvider.value.uri.path,
+        );
+      }
 
-    appRouter.router.routeInformationProvider.addListener(listener);
+      appRouter.router.routeInformationProvider.addListener(listener);
 
-    final Future<void> signOutFuture = sessionCubit.signOut();
-    await tester.pump();
-    expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+      final Future<void> signOutFuture = sessionCubit.signOut();
+      await tester.pump();
+      expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
 
-    repo.signOutCompleter!.complete();
-    await signOutFuture;
-    await tester.pumpAndSettle();
+      repo.signOutCompleter!.complete();
+      await signOutFuture;
+      await tester.pumpAndSettle();
 
-    expect(
-      appRouter.router.routeInformationProvider.value.uri.path,
-      '/welcome',
-    );
-    expect(visitedPaths, isNot(contains('/splash')));
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/welcome',
+      );
+      expect(visitedPaths, isNot(contains('/splash')));
 
-    appRouter.router.routeInformationProvider.removeListener(listener);
-    appRouter.dispose();
-    await sessionCubit.close();
-  });
+      appRouter.router.routeInformationProvider.removeListener(listener);
+      appRouter.dispose();
+      await sessionCubit.close();
+    },
+  );
 }

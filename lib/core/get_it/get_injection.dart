@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:daymark_tracking/core/config/app_config.dart';
 import 'package:daymark_tracking/core/network/dio_client.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
+import 'package:daymark_tracking/core/theme/theme_cubit.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource_impl.dart';
 import 'package:daymark_tracking/features/authethication/data/repository/auth_repository_impl.dart';
@@ -17,6 +18,17 @@ import 'package:daymark_tracking/features/authethication/domain/usecases/sign_ou
 import 'package:daymark_tracking/features/authethication/domain/usecases/verify_email_usecase.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_form_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
+import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource.dart';
+import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource_impl.dart';
+import 'package:daymark_tracking/features/profile/data/repository/profile_repository_impl.dart';
+import 'package:daymark_tracking/features/profile/domain/repository/profile_repository.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/delete_profile_photo_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/get_profile_settings_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/get_profile_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/update_profile_settings_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/update_profile_usecase.dart';
+import 'package:daymark_tracking/features/profile/domain/usecases/upload_profile_photo_usecase.dart';
+import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
 
@@ -42,6 +54,8 @@ void setupInjection() {
       attachToken: true,
     ),
   );
+
+  getIt.registerLazySingleton<ThemeCubit>(() => ThemeCubit());
 
   // Auth Data
   getIt.registerLazySingleton<AuthRemoteDataSource>(
@@ -91,6 +105,48 @@ void setupInjection() {
       getIt<ForgotPasswordUseCase>(),
       getIt<ResetPasswordUseCase>(),
       getIt<VerifyEmailUseCase>(),
+    ),
+  );
+
+  // Profile Data
+  getIt.registerLazySingleton<ProfileRemoteDataSource>(
+    () => ProfileRemoteDataSourceImpl(getIt<DioClient>()),
+  );
+
+  getIt.registerLazySingleton<ProfileRepository>(
+    () => ProfileRepositoryImpl(getIt<ProfileRemoteDataSource>()),
+  );
+
+  // Profile Use Cases
+  getIt.registerFactory<GetProfileUseCase>(
+    () => GetProfileUseCase(getIt<ProfileRepository>()),
+  );
+  getIt.registerFactory<UpdateProfileUseCase>(
+    () => UpdateProfileUseCase(getIt<ProfileRepository>()),
+  );
+  getIt.registerFactory<UploadProfilePhotoUseCase>(
+    () => UploadProfilePhotoUseCase(getIt<ProfileRepository>()),
+  );
+  getIt.registerFactory<DeleteProfilePhotoUseCase>(
+    () => DeleteProfilePhotoUseCase(getIt<ProfileRepository>()),
+  );
+  getIt.registerFactory<GetProfileSettingsUseCase>(
+    () => GetProfileSettingsUseCase(getIt<ProfileRepository>()),
+  );
+  getIt.registerFactory<UpdateProfileSettingsUseCase>(
+    () => UpdateProfileSettingsUseCase(getIt<ProfileRepository>()),
+  );
+
+  // Profile Cubit
+  getIt.registerFactory<ProfileCubit>(
+    () => ProfileCubit(
+      getIt<GetProfileUseCase>(),
+      getIt<UpdateProfileUseCase>(),
+      getIt<UploadProfilePhotoUseCase>(),
+      getIt<DeleteProfilePhotoUseCase>(),
+      getIt<GetProfileSettingsUseCase>(),
+      getIt<UpdateProfileSettingsUseCase>(),
+      getIt<ThemeCubit>(),
     ),
   );
 }

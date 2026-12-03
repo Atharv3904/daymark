@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:daymark_tracking/core/present/widgets/main_navigation_shell.dart';
 import 'package:daymark_tracking/core/routes/routes.dart';
 import 'package:daymark_tracking/core/routes/routes_name.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
@@ -16,6 +17,10 @@ import 'package:daymark_tracking/features/authethication/presentation/pages/rese
 import 'package:daymark_tracking/features/authethication/presentation/pages/splash_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/verification_pending_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/welcome_page.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/change_password_page.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/edit_profile_page.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/profile_page.dart';
+import 'package:daymark_tracking/features/profile/presentation/pages/profile_settings_page.dart';
 
 class AppRouter {
   final AuthSessionCubit _sessionCubit;
@@ -72,15 +77,88 @@ class AppRouter {
           path: AppRoutes.verificationPending,
           builder: (_, _) => const VerificationPendingPage(),
         ),
+        StatefulShellRoute.indexedStack(
+          builder: (
+            BuildContext context,
+            GoRouterState state,
+            StatefulNavigationShell navigationShell,
+          ) => MainNavigationShell(navigationShell: navigationShell),
+          branches: <StatefulShellBranch>[
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  name: RouteNames.home,
+                  path: AppRoutes.home,
+                  builder: (_, _) => const HomePlaceholderPage(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  name: RouteNames.calendar,
+                  path: AppRoutes.calendar,
+                  builder: (_, _) => const FeaturePlaceholderPage(
+                    title: 'Calendar',
+                    subtitle: 'Calendar planning will live here.',
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  name: RouteNames.tasks,
+                  path: AppRoutes.tasks,
+                  builder: (_, _) => const FeaturePlaceholderPage(
+                    title: 'Tasks',
+                    subtitle: 'Task management will live here.',
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  name: RouteNames.insights,
+                  path: AppRoutes.insights,
+                  builder: (_, _) => const FeaturePlaceholderPage(
+                    title: 'Insights',
+                    subtitle: 'Productivity insights will live here.',
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  name: RouteNames.profile,
+                  path: AppRoutes.profile,
+                  builder: (_, _) => const ProfilePage(),
+                ),
+              ],
+            ),
+          ],
+        ),
         GoRoute(
-          name: RouteNames.home,
-          path: AppRoutes.home,
-          builder: (_, _) => const HomePlaceholderPage(),
+          name: RouteNames.editProfile,
+          path: AppRoutes.editProfile,
+          builder: (_, _) => const EditProfilePage(),
+        ),
+        GoRoute(
+          name: RouteNames.profileSettings,
+          path: AppRoutes.profileSettings,
+          builder: (_, _) => const ProfileSettingsPage(),
+        ),
+        GoRoute(
+          name: RouteNames.changePassword,
+          path: AppRoutes.changePassword,
+          builder: (_, _) => const ChangePasswordPage(),
         ),
         GoRoute(
           name: RouteNames.settings,
           path: AppRoutes.settings,
-          builder: (_, _) => const HomePlaceholderPage(),
+          builder: (_, _) => const ProfileSettingsPage(),
         ),
       ],
     );
@@ -127,19 +205,27 @@ class AppRouter {
       return null;
     }
 
+    const Set<String> protectedRoutes = <String>{
+      AppRoutes.home,
+      AppRoutes.calendar,
+      AppRoutes.tasks,
+      AppRoutes.insights,
+      AppRoutes.profile,
+      AppRoutes.editProfile,
+      AppRoutes.profileSettings,
+      AppRoutes.changePassword,
+      AppRoutes.settings,
+    };
+
     if (session is AuthSessionVerificationPending) {
-      if (loc == AppRoutes.home ||
-          loc == AppRoutes.settings ||
-          loc == AppRoutes.splash) {
+      if (protectedRoutes.contains(loc) || loc == AppRoutes.splash) {
         return AppRoutes.verificationPending;
       }
       return null;
     }
 
     // Unauthenticated or failure
-    if (loc == AppRoutes.splash ||
-        loc == AppRoutes.home ||
-        loc == AppRoutes.settings) {
+    if (loc == AppRoutes.splash || protectedRoutes.contains(loc)) {
       return AppRoutes.welcome;
     }
     return null;
