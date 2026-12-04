@@ -35,6 +35,20 @@ import 'package:daymark_tracking/features/profile/domain/usecases/update_profile
 import 'package:daymark_tracking/features/profile/domain/usecases/update_profile_usecase.dart';
 import 'package:daymark_tracking/features/profile/domain/usecases/upload_profile_photo_usecase.dart';
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:daymark_tracking/features/task/data/datasource/task_remote_datasource.dart';
+import 'package:daymark_tracking/features/task/data/datasource/task_remote_datasource_impl.dart';
+import 'package:daymark_tracking/features/task/data/repository/task_repository_impl.dart';
+import 'package:daymark_tracking/features/task/domain/repository/task_repository.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/create_category_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/create_task_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/delete_category_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/delete_task_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/get_categories_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/get_task_by_id_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/get_tasks_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/update_category_usecase.dart';
+import 'package:daymark_tracking/features/task/domain/usecases/update_task_usecase.dart';
+import 'package:daymark_tracking/features/task/presentation/cubit/task_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
 
@@ -173,5 +187,57 @@ void setupInjection() {
   // Dashboard Cubit
   getIt.registerFactory<DashboardCubit>(
     () => DashboardCubit(getIt<GetDashboardUseCase>()),
+  );
+
+  // Task Data
+  getIt.registerLazySingleton<TaskRemoteDataSource>(
+    () => TaskRemoteDataSourceImpl(getIt<DioClient>()),
+  );
+
+  getIt.registerLazySingleton<TaskRepository>(
+    () => TaskRepositoryImpl(getIt<TaskRemoteDataSource>()),
+  );
+
+  // Task Use Cases
+  getIt.registerFactory<GetTasksUseCase>(
+    () => GetTasksUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<GetTaskByIdUseCase>(
+    () => GetTaskByIdUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<CreateTaskUseCase>(
+    () => CreateTaskUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<UpdateTaskUseCase>(
+    () => UpdateTaskUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<DeleteTaskUseCase>(
+    () => DeleteTaskUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<GetCategoriesUseCase>(
+    () => GetCategoriesUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<CreateCategoryUseCase>(
+    () => CreateCategoryUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<UpdateCategoryUseCase>(
+    () => UpdateCategoryUseCase(getIt<TaskRepository>()),
+  );
+  getIt.registerFactory<DeleteCategoryUseCase>(
+    () => DeleteCategoryUseCase(getIt<TaskRepository>()),
+  );
+
+  // Task Cubit
+  getIt.registerFactory<TaskCubit>(
+    () => TaskCubit(
+      getIt<GetTasksUseCase>(),
+      getIt<CreateTaskUseCase>(),
+      getIt<UpdateTaskUseCase>(),
+      getIt<DeleteTaskUseCase>(),
+      getIt<GetCategoriesUseCase>(),
+      getIt<CreateCategoryUseCase>(),
+      getIt<UpdateCategoryUseCase>(),
+      getIt<DeleteCategoryUseCase>(),
+    ),
   );
 }

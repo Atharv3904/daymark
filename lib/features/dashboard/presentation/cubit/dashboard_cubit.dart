@@ -36,4 +36,9 @@ class DashboardCubit extends Cubit<DashboardState> {
   }
 
   Future<void> refresh() => loadDashboard(date: _selectedDate);
+
+  void reset() {
+    _selectedDate = null;
+    emit(const DashboardInitial());
+  }
 }

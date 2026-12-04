@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -11,12 +13,65 @@ import 'package:daymark_tracking/features/authethication/presentation/cubit/auth
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_state.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:daymark_tracking/features/task/presentation/cubit/task_cubit.dart';
+import 'package:daymark_tracking/features/task/presentation/cubit/task_state.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  setupInjection();
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    setupInjection();
 
-  runApp(const DayMarkApp());
+    runApp(const DayMarkApp());
+  } catch (error, stackTrace) {
+    developer.log(
+      'Application startup failed',
+      name: 'DayMark.main',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    runApp(const StartupErrorApp());
+  }
+}
+
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'DayMark',
+      theme: AppTheme.darkTheme,
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: const <Widget>[
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 48,
+                  color: AppTheme.errorColor,
+                ),
+                SizedBox(height: 16),
+                Text(
+                  'Unable to start DayMark',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'An unexpected error occurred during startup. Please restart the app.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DayMarkApp extends StatefulWidget {
@@ -31,6 +86,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
   late final ThemeCubit _themeCubit;
   late final ProfileCubit _profileCubit;
   late final DashboardCubit _dashboardCubit;
+  late final TaskCubit _taskCubit;
   late final AppRouter _appRouter;
   late final DeepLinkService _deepLinkService;
 
@@ -41,6 +97,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
     _themeCubit = getIt<ThemeCubit>();
     _profileCubit = getIt<ProfileCubit>();
     _dashboardCubit = getIt<DashboardCubit>();
+    _taskCubit = getIt<TaskCubit>();
     _appRouter = AppRouter(_sessionCubit);
     _deepLinkService = DeepLinkService(onRoute: _appRouter.handleDeepLinkRoute)
       ..init();
@@ -49,6 +106,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
   @override
   void dispose() {
     _deepLinkService.dispose();
+    _taskCubit.close();
     _dashboardCubit.close();
     _profileCubit.close();
     _appRouter.dispose();
@@ -63,16 +121,32 @@ class _DayMarkAppState extends State<DayMarkApp> {
         BlocProvider<ThemeCubit>.value(value: _themeCubit),
         BlocProvider<ProfileCubit>.value(value: _profileCubit),
         BlocProvider<DashboardCubit>.value(value: _dashboardCubit),
+        BlocProvider<TaskCubit>.value(value: _taskCubit),
       ],
-      child: BlocListener<AuthSessionCubit, AuthSessionState>(
-        listener: (BuildContext context, AuthSessionState state) {
-          if (state is AuthSessionAuthenticated) {
-            _profileCubit.loadProfile();
-            _dashboardCubit.loadDashboard();
-          } else if (state is AuthSessionUnauthenticated) {
-            _themeCubit.resetToDefault();
-          }
-        },
+      child: MultiBlocListener(
+        listeners: <BlocListener<dynamic, dynamic>>[
+          BlocListener<AuthSessionCubit, AuthSessionState>(
+            listener: (BuildContext context, AuthSessionState state) {
+              if (state is AuthSessionAuthenticated) {
+                _profileCubit.loadProfile();
+                _dashboardCubit.loadDashboard();
+                _taskCubit.loadTasksAndCategories();
+              } else if (state is AuthSessionUnauthenticated) {
+                _themeCubit.resetToDefault();
+                _profileCubit.reset();
+                _dashboardCubit.reset();
+                _taskCubit.reset();
+              }
+            },
+          ),
+          BlocListener<TaskCubit, TaskState>(
+            listenWhen: (TaskState previous, TaskState current) =>
+                current is TaskActionSuccess && previous != current,
+            listener: (BuildContext context, TaskState state) {
+              _dashboardCubit.refresh();
+            },
+          ),
+        ],
         child: BlocBuilder<ThemeCubit, ThemeMode>(
           builder: (BuildContext context, ThemeMode themeMode) {
             return MaterialApp.router(

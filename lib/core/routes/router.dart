@@ -26,6 +26,8 @@ import 'package:daymark_tracking/features/profile/presentation/pages/change_pass
 import 'package:daymark_tracking/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/profile_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/profile_settings_page.dart';
+import 'package:daymark_tracking/features/task/presentation/cubit/task_cubit.dart';
+import 'package:daymark_tracking/features/task/presentation/pages/tasks_page.dart';
 
 class AppRouter {
   final AuthSessionCubit _sessionCubit;
@@ -135,10 +137,23 @@ class AppRouter {
                 GoRoute(
                   name: RouteNames.tasks,
                   path: AppRoutes.tasks,
-                  builder: (_, _) => const FeaturePlaceholderPage(
-                    title: 'Tasks',
-                    subtitle: 'Task management will live here.',
-                  ),
+                  builder: (BuildContext context, _) {
+                    final TaskCubit? cubit = context.read<TaskCubit?>();
+                    if (cubit != null) {
+                      return const TasksPage();
+                    }
+                    if (getIt.isRegistered<TaskCubit>()) {
+                      return BlocProvider<TaskCubit>(
+                        create: (_) =>
+                            getIt<TaskCubit>()..loadTasksAndCategories(),
+                        child: const TasksPage(),
+                      );
+                    }
+                    return const FeaturePlaceholderPage(
+                      title: 'Tasks',
+                      subtitle: 'Task management will live here.',
+                    );
+                  },
                 ),
               ],
             ),
