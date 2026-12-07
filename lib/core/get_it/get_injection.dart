@@ -18,6 +18,16 @@ import 'package:daymark_tracking/features/authethication/domain/usecases/sign_ou
 import 'package:daymark_tracking/features/authethication/domain/usecases/verify_email_usecase.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_form_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
+import 'package:daymark_tracking/features/calender/data/datasource/calendar_remote_datasource.dart';
+import 'package:daymark_tracking/features/calender/data/datasource/calendar_remote_datasource_impl.dart';
+import 'package:daymark_tracking/features/calender/data/repository/calendar_repository_impl.dart';
+import 'package:daymark_tracking/features/calender/domain/repository/calendar_repository.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/get_calendar_day_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/get_calendar_month_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/get_calendar_week_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/mark_day_completed_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/undo_manual_completion_usecase.dart';
+import 'package:daymark_tracking/features/calender/presentation/cubit/calendar_cubit.dart';
 import 'package:daymark_tracking/features/dashboard/data/datasource/dashboard_remote_datasource.dart';
 import 'package:daymark_tracking/features/dashboard/data/datasource/dashboard_remote_datasource_impl.dart';
 import 'package:daymark_tracking/features/dashboard/data/repository/dashboard_repository_impl.dart';
@@ -238,6 +248,43 @@ void setupInjection() {
       getIt<CreateCategoryUseCase>(),
       getIt<UpdateCategoryUseCase>(),
       getIt<DeleteCategoryUseCase>(),
+    ),
+  );
+
+  // Calendar Data
+  getIt.registerLazySingleton<CalendarRemoteDataSource>(
+    () => CalendarRemoteDataSourceImpl(getIt<DioClient>()),
+  );
+
+  getIt.registerLazySingleton<CalendarRepository>(
+    () => CalendarRepositoryImpl(getIt<CalendarRemoteDataSource>()),
+  );
+
+  // Calendar Use Cases
+  getIt.registerFactory<GetCalendarMonthUseCase>(
+    () => GetCalendarMonthUseCase(getIt<CalendarRepository>()),
+  );
+  getIt.registerFactory<GetCalendarWeekUseCase>(
+    () => GetCalendarWeekUseCase(getIt<CalendarRepository>()),
+  );
+  getIt.registerFactory<GetCalendarDayUseCase>(
+    () => GetCalendarDayUseCase(getIt<CalendarRepository>()),
+  );
+  getIt.registerFactory<MarkDayCompletedUseCase>(
+    () => MarkDayCompletedUseCase(getIt<CalendarRepository>()),
+  );
+  getIt.registerFactory<UndoManualCompletionUseCase>(
+    () => UndoManualCompletionUseCase(getIt<CalendarRepository>()),
+  );
+
+  // Calendar Cubit
+  getIt.registerFactory<CalendarCubit>(
+    () => CalendarCubit(
+      getIt<GetCalendarMonthUseCase>(),
+      getIt<GetCalendarWeekUseCase>(),
+      getIt<GetCalendarDayUseCase>(),
+      getIt<MarkDayCompletedUseCase>(),
+      getIt<UndoManualCompletionUseCase>(),
     ),
   );
 }

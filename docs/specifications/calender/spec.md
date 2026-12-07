@@ -1,190 +1,108 @@
-Calendar & Daily Tracking Specification
+# Calendar & Daily Tracking Specification
 
-1. This Specification
-   Define the Calendar and Daily Tracking feature, including calendar views, date selection, task history, daily states, and day-level tracking.
+## 1. Purpose
 
-This feature provides a date-based view of the user's tasks and productivity. 2. Relevant Skills/Procedures
-Load only the skills relevant to the current implementation task:
+Implement Calendar and Daily Tracking with monthly, weekly, and daily views, date selection, task history, productivity states, and manual day completion.
 
-- Flutter Bloc/Cubit
-- Dart Model
-- Null-Safe Collections
-- Dart Error Handling
-- Interface-First Architecture
-- Dependency Injection
-- Testing
+## 2. Relevant Skills
 
-3. Current Task Prompt
-   Implement or modify Calendar and Daily Tracking according to this specification.
+Load only relevant skills: Flutter Bloc/Cubit, Dart Models, Null-Safe Collections, Error Handling, Interface-First Architecture, Dependency Injection, and Testing.
+
+## 3. Implementation Instructions
 
 Before implementation:
 
-- Inspect the existing calendar and task-tracking implementation.
-- Identify existing task data sources, date handling, productivity calculations, and state management.
-- Reuse existing authoritative task and productivity rules.
-- Identify unresolved day-state or calculation rules before implementation.
-  Do not duplicate business logic or introduce assumptions that conflict with existing specifications.
+- Inspect existing Calendar, Task, and Productivity implementations.
+- Read relevant frontend and backend specifications and skills.
+- Identify actual data sources, date handling, calculations, and state management.
+- Report the exact files read before implementation.
+- Reuse authoritative rules; identify unresolved requirements.
+- Avoid duplicated business logic and unrelated navigation changes.
 
-4. Functional Requirements
-   ID Requirement
-   CAL-FR-01 Provide monthly calendar view.
-   CAL-FR-02 Provide weekly calendar view.
-   CAL-FR-03 Provide daily view.
-   CAL-FR-04 Allow users to select a date.
-   CAL-FR-05 Display tasks associated with the selected date.
-   CAL-FR-06 Display task and productivity history for the selected date.
-   CAL-FR-07 Highlight the current day.
-   CAL-FR-08 Visually distinguish completed, partial, pending, missed, and no-scheduled-task days.
-   CAL-FR-09 Support manual day-completion marking where approved.
-   CAL-FR-10 Automatically identify missed days after the applicable deadline.
-   CAL-FR-11 Reflect task changes in the corresponding calendar date and day state.
-   CAL-FR-12 Handle loading, empty, and error states.
+## 4. Functional Requirements
 
-5. Calendar Views
-   5.1 Monthly View
+- Monthly, weekly, and daily calendar views.
+- Navigate between months and weeks; select dates.
+- Display selected-date tasks, progress, and history.
+- Highlight current and selected dates independently.
+- Display Completed, Partial, Pending, Missed, and No Scheduled Tasks states.
+- Support manual completion and undo.
+- Reflect task changes in calendar data.
+- Handle loading, empty, and error states.
 
-- Display dates in a monthly calendar layout.
-- Provide navigation between months.
-- Highlight the current date.
-- Allow selecting a date.
-- Display the applicable day-state indicator.
-- Selecting a date opens or updates the daily view.
-  5.2 Weekly View
-- Display dates and relevant daily task/progress information for the selected week.
-- Allow navigation between weeks.
-- Highlight the current date.
-- Allow selecting a date.
-- Display the applicable day-state indicator.
-  5.3 Daily View
-- Display the selected date.
-- Display tasks assigned to that date.
-- Display the day's applicable productivity state.
-- Allow relevant task actions through existing Task functionality.
-- Display the day's history and progress according to authoritative rules.
+## 5. Date and Navigation Rules
 
-6. Date Selection and Navigation
+- Default to the current date unless navigation context specifies otherwise.
+- Use `YYYY-MM-DD` for date-based operations.
+- Follow Monday–Sunday week boundaries.
+- Keep current date separate from selected date.
+- Follow the user's configured timezone and backend date rules.
+- Frontend must not independently determine timezone, eligibility, or missed-day deadlines.
 
-- The current date is selected by default when entering the feature unless an existing navigation context specifies another date.
-- Users can select dates from monthly and weekly views.
-- Selecting a date updates the daily view.
-- The selected date must remain consistent across relevant calendar navigation and task actions.
-- Current-day highlighting must be independent of the selected-date indicator.
-- Date calculations must follow the project's authoritative timezone and date-handling rules.
+## 6. Day States and Precedence
 
-7. Day States
-   The calendar must support these day-state distinctions:
-   State Description
-   Completed The day qualifies as completed according to authoritative productivity rules.
-   Partial The day contains progress but does not qualify as completed.
-   Pending The day has scheduled tasks that remain incomplete and is still eligible for completion.
-   Missed The day qualifies as missed after the applicable deadline and according to authoritative rules.
-   No Scheduled Tasks No tasks are scheduled for the day.
+Display five states using this precedence:
 
-State Rules
+1. No Scheduled Tasks: no eligible tasks exist.
+2. Completed (Manual): eligible manual record exists.
+3. Completed (Automatic): task completion is at least 80%.
+4. Missed: past local date below 80%, after deadline.
+5. Pending: current/future date with 0% completion.
+6. Partial: current/future date above 0% and below 80%.
 
-- Day-state calculations must be owned by the authoritative Productivity specification.
-- Calendar must consume the calculated state rather than independently calculating it.
-- State precedence and transition rules must be explicitly defined before implementation.
-- No-scheduled-task days must not automatically be classified as completed or missed unless approved by the authoritative productivity rules.
-- Manual day completion must not override task-derived calculations unless explicitly permitted by the approved rules.
+Productivity owns task-derived calculations and missed-day rules. Calendar consumes authoritative results. `completion_source` distinguishes `manual` and `task_derived`. No Scheduled Tasks overrides every other state.
 
-8. Manual Day Completion
-   Where approved:
+## 7. Manual Day Completion
 
-- Users may manually mark a day as completed.
-- The action must follow the authoritative manual-completion rules.
-- Manual completion must not silently modify individual task completion states.
-- Manual and automatic day states must remain distinguishable in the data model where required.
-- Reversibility and restrictions must be defined before implementation.
+Manual completion is included in the MVP.
 
-9. Automatic Missed-Day Marking
+- Allowed for eligible past and current local dates; not future dates.
+- Disabled when no eligible scheduled tasks exist.
+- Allowed even when all past-date tasks are 100% complete.
+- Overrides task-derived status, except No Scheduled Tasks.
+- Must not modify tasks, completion percentages, or task history.
+- Repeated marking must not create duplicates.
+- Undo removes the manual record and restores the task-derived state.
+- Backend validates eligibility using the profile timezone and authenticated session identity.
+- Frontend must handle backend validation and feedback.
 
-- Missed-day marking occurs only after the applicable deadline.
-- Deadline and timezone rules must be defined in the authoritative Productivity specification.
-- Automatic marking must not occur while a day is still eligible for completion.
-- Missed-day state must be derived or persisted according to the approved architecture.
-- Calendar must display the authoritative missed state.
-- Recalculation must handle changes to task data or approved manual state.
+## 8. Automatic Missed-Day Marking
 
-10. Data and Business Rules
+Productivity owns deadline, timezone, and missed-day eligibility rules. Calendar displays authoritative status, never marks a still-eligible day as missed, and refreshes after relevant changes. Manual completion overrides Missed.
 
-- Calendar consumes task data from the Task feature.
-- Calendar consumes daily productivity states and calculations from the Productivity feature.
-- Calendar must not independently calculate completion, partial progress, missed-day eligibility, streaks, or productivity scores.
-- Date selection and calendar presentation belong to Calendar.
-- Task completion and task data mutations belong to Task Management.
-- Day-state calculation and productivity rules belong to Productivity.
-- Historical information must follow the authoritative data-retention and calculation rules.
+## 9. Architecture and Ownership
 
-11. Architecture
+- **Presentation:** Calendar UI, Bloc/Cubit, views, selected-date state, manual actions, and UI states.
+- **Domain:** Calendar entities, contracts, repository interfaces, and useful use cases.
+- **Data:** Models, JSON mapping, remote data sources, and repository implementations.
+- **Task Management:** Task data and mutations.
+- **Productivity:** Task-derived completion, percentages, missed-day rules, and productivity calculations.
+- **Calendar:** Date navigation, presentation, and manual completion interactions.
+- **Backend Calendar:** Manual completion validation, persistence, and API orchestration.
 
-- Presentation: Calendar UI and Calendar Bloc/Cubit.
-- Domain: Calendar-specific contracts and date-navigation behavior where required.
-- Data: Reuse existing task and productivity repositories/contracts.
-  Responsibilities:
-- Calendar owns calendar presentation, view switching, date navigation, and selected-date state.
-- Task Management owns task data and task state mutations.
-- Productivity owns authoritative day-state and productivity calculations.
-  Avoid duplicate repositories, calculations, or business rules.
-  Backend and Database Boundaries
-- Flutter must communicate with the backend through REST APIs exposed by FastAPI.
-- Flutter must not connect directly to PostgreSQL or contain database credentials.
-- Calendar must consume task and productivity data through the existing feature contracts/repositories and approved API contracts.
-- FastAPI owns backend request validation, authorization, orchestration, and database access.
-- PostgreSQL must use appropriate constraints, foreign keys, indexes, and parameterized SQL.
-- Database schema changes must follow the project's established migration process.
-- Do not introduce or assume a specific ORM, migration tool, API endpoint, response format, or backend implementation unless confirmed by the existing project or an approved specification.
-- Calendar-specific API or database ownership must not duplicate Task Management or Productivity responsibilities.
+Reuse existing repositories and shared dependencies. Flutter communicates through FastAPI REST APIs only; it must never access PostgreSQL directly. Follow existing backend conventions and approved API/database specifications. Do not assume endpoints, schemas, ORM, or migration tools.
 
-12. UI States
-    The feature must support:
+## 10. UI States
 
-- Loading
-- Loaded
-- Empty
-- Error
-  Additional behavior:
-- A date with no tasks must display the appropriate no-scheduled-task state.
-- An unavailable history result must not be treated as a task failure.
-- Errors must provide appropriate feedback and retry behavior.
-- Selected date and current date must be visually distinguishable.
+Support loading, loaded, empty, and error states. Distinguish unavailable history from task failures. Provide retry and success/failure feedback. Disable manual completion for future dates and dates without eligible tasks.
 
-13. Explicit Dependencies
-    This specification depends on:
+## 11. Dependencies and Exclusions
 
-- Task Management specification for task data, date assignment, and task completion.
-- Productivity specification for day states, completion rules, missed-day rules, streaks, and productivity calculations.
-  The Productivity specification must define these rules before Calendar day-state implementation begins.
+Dependencies: Task Management, Productivity, and Backend Calendar specifications. Productivity must define authoritative task-derived rules before implementation.
 
-14. Out of Scope
-    This specification does not independently define:
+Out of scope: Task CRUD, task completion logic, productivity scoring, streaks, eligibility calculations, missed-day deadlines, recurring tasks, reminders, notifications, and backend authentication implementation. Manual completion remains in scope.
 
-- Task CRUD.
-- Task completion behavior.
-- Productivity scoring.
-- Streak calculation.
-- Day completion qualification.
-- Missed-day deadlines.
-- Manual completion eligibility.
-- Recurring-task generation.
-- Reminder and notification behavior.
-  These responsibilities belong to their respective authoritative feature specifications.
+## 12. Acceptance Criteria
 
-15. Acceptance Criteria
-
-- [ ] Monthly view is available.
-- [ ] Weekly view is available.
-- [ ] Daily view is available.
-- [ ] Users can navigate between calendar periods.
-- [ ] Users can select a date.
-- [ ] Selected-date tasks are displayed correctly.
-- [ ] Current date is highlighted.
-- [ ] Selected date is visually distinguishable.
-- [ ] Completed, partial, pending, missed, and no-scheduled-task states are displayed.
-- [ ] Day states use authoritative Productivity rules.
-- [ ] Manual completion works where approved.
-- [ ] Automatic missed-day marking follows approved deadline rules.
-- [ ] Calendar reflects task changes.
-- [ ] Loading, empty, and error states are handled.
-- [ ] No duplicate productivity calculations are introduced.
-- [ ] Relevant tests are executed and actual results are reported.
+- [ ] Monthly, weekly, and daily views work with date navigation.
+- [ ] Monday–Sunday boundaries and date selection work correctly.
+- [ ] Current and selected dates are distinguishable.
+- [ ] Tasks, history, and all five day states display correctly.
+- [ ] State precedence and timezone rules are respected.
+- [ ] Productivity calculations are not duplicated.
+- [ ] Manual completion, validation, duplicate prevention, and undo work.
+- [ ] Task changes refresh the corresponding calendar state.
+- [ ] Loading, empty, error, and retry behavior work.
+- [ ] Existing Task functionality and five-tab MainNavigationShell remain unchanged.
+- [ ] Relevant tests, formatter, and analyzer results are reported accurately.
+- [ ] Implementation complies with approved frontend and backend specifications.

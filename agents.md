@@ -13,3 +13,19 @@ Standards: ✓ SOLID · ✓ Null safety · ✓ Explicit types · ✓ Architectur
 - Approval: Before modifying any file, present a file-by-file proposal stating the file path, planned changes, reason, and affected files/behavior. Request explicit permission for each file. Modify only individually approved files. If additional files become necessary, stop, explain, and request approval before modifying them. Never assume approval.
 - Verify: Before delivery, format changed Dart files; run `flutter analyze`; resolve all errors, warnings, and actionable issues; rerun analysis until clean. Run relevant tests, fix failures, and report unresolved pre-existing issues honestly.
 - Done: Review changed files, affected callers, tests, security, and edge cases. Report changes, verification results, and remaining risks concisely. Never claim unperformed verification.
+- ## Context Management & Session Isolation
+
+To minimize context noise, redundant file reading, and unnecessary token consumption, follow these rules:
+
+1. Do not use previous conversation messages, chat history, or earlier AI discussions as an implementation source.
+2. Treat the current feature's `HANDOFF.md` as the primary source for understanding implementation progress, completed stages, existing decisions, known issues, and next steps.
+3. Read the relevant `spec.md` and `EVALS.md` to understand requirements and validation criteria.
+4. Read only the skills and source files relevant to the current implementation stage.
+5. Do not reread files already sufficiently documented in HANDOFF unless verification, modification, or dependency inspection requires it.
+6. Never assume HANDOFF is proof that implementation exists or is correct. Verify relevant files in the actual codebase before relying on them.
+7. Do not recreate previously completed work unless a verified defect or specification change requires it.
+8. Do not repeat previous explanations, investigations, or decisions unless necessary to resolve a conflict.
+9. Report the actual files read before implementation.
+10. Update HANDOFF.md after completing the current stage with verified implementation details, test results, unresolved issues, and the next stage's instructions.
+
+**Priority:** Current specification and EVALS define what must be done. HANDOFF defines current implementation status. Actual source code defines what currently exists.

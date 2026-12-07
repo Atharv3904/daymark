@@ -19,6 +19,8 @@ import 'package:daymark_tracking/features/authethication/presentation/pages/rese
 import 'package:daymark_tracking/features/authethication/presentation/pages/splash_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/verification_pending_page.dart';
 import 'package:daymark_tracking/features/authethication/presentation/pages/welcome_page.dart';
+import 'package:daymark_tracking/features/calender/presentation/cubit/calendar_cubit.dart';
+import 'package:daymark_tracking/features/calender/presentation/pages/calendar_page.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/widgets/dashboard_loading_skeleton.dart';
@@ -125,10 +127,22 @@ class AppRouter {
                 GoRoute(
                   name: RouteNames.calendar,
                   path: AppRoutes.calendar,
-                  builder: (_, _) => const FeaturePlaceholderPage(
-                    title: 'Calendar',
-                    subtitle: 'Calendar planning will live here.',
-                  ),
+                  builder: (BuildContext context, _) {
+                    final CalendarCubit? cubit = context.read<CalendarCubit?>();
+                    if (cubit != null) {
+                      return const CalendarPage();
+                    }
+                    if (getIt.isRegistered<CalendarCubit>()) {
+                      return BlocProvider<CalendarCubit>(
+                        create: (_) => getIt<CalendarCubit>()..loadInitial(),
+                        child: const CalendarPage(),
+                      );
+                    }
+                    return const FeaturePlaceholderPage(
+                      title: 'Calendar',
+                      subtitle: 'Calendar planning will live here.',
+                    );
+                  },
                 ),
               ],
             ),
