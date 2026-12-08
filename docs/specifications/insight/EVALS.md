@@ -90,3 +90,16 @@ Keep implementation blocked wherever these rules remain undefined:
 - **BLOCKED:** An unresolved calculation rule prevents reliable implementation.
 
 The final evaluation report must include test evidence, failures, unresolved decisions, and final status. Never invent productivity formulas or duplicate authoritative calculations.
+
+## 10. EVALS-Driven Bug Detection & Fixing
+
+- Evaluate every applicable criterion against the actual implementation.
+- Mark each criterion as PASS, FAIL, BLOCKED, or NOT APPLICABLE.
+- Investigate the root cause of every confirmed failure.
+- Fix confirmed defects in the relevant implementation files.
+- Do not invent missing productivity rules to make tests pass.
+- Add regression tests for confirmed defects.
+- Rerun relevant tests after fixing issues.
+- Verify Dashboard, Calendar, and Insights consistency after relevant changes.
+- Do not mark a criterion PASS without actual verification.
+- Report unresolved issues and evidence honestly.

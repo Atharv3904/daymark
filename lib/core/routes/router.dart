@@ -24,6 +24,8 @@ import 'package:daymark_tracking/features/calender/presentation/pages/calendar_p
 import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/widgets/dashboard_loading_skeleton.dart';
+import 'package:daymark_tracking/features/insight/presentation/cubit/insight_cubit.dart';
+import 'package:daymark_tracking/features/insight/presentation/pages/insights_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/change_password_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:daymark_tracking/features/profile/presentation/pages/profile_page.dart';
@@ -176,10 +178,22 @@ class AppRouter {
                 GoRoute(
                   name: RouteNames.insights,
                   path: AppRoutes.insights,
-                  builder: (_, _) => const FeaturePlaceholderPage(
-                    title: 'Insights',
-                    subtitle: 'Productivity insights will live here.',
-                  ),
+                  builder: (BuildContext context, GoRouterState state) {
+                    final InsightCubit? cubit = context.read<InsightCubit?>();
+                    if (cubit != null) {
+                      return const InsightsPage();
+                    }
+                    if (getIt.isRegistered<InsightCubit>()) {
+                      return BlocProvider<InsightCubit>(
+                        create: (_) => getIt<InsightCubit>()..loadInsights(),
+                        child: const InsightsPage(),
+                      );
+                    }
+                    return const FeaturePlaceholderPage(
+                      title: 'Insights',
+                      subtitle: 'Productivity insights will live here.',
+                    );
+                  },
                 ),
               ],
             ),

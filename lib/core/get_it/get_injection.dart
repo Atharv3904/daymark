@@ -34,6 +34,15 @@ import 'package:daymark_tracking/features/dashboard/data/repository/dashboard_re
 import 'package:daymark_tracking/features/dashboard/domain/repository/dashboard_repository.dart';
 import 'package:daymark_tracking/features/dashboard/domain/usecases/get_dashboard_usecase.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
+import 'package:daymark_tracking/features/insight/data/datasource/insight_remote_datasource.dart';
+import 'package:daymark_tracking/features/insight/data/datasource/insight_remote_datasource_impl.dart';
+import 'package:daymark_tracking/features/insight/data/repository/insight_repository_impl.dart';
+import 'package:daymark_tracking/features/insight/domain/repository/insight_repository.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_productivity_heatmap_usecase.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_productivity_overview_usecase.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_productivity_streaks_usecase.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_weekly_productivity_usecase.dart';
+import 'package:daymark_tracking/features/insight/presentation/cubit/insight_cubit.dart';
 import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource.dart';
 import 'package:daymark_tracking/features/profile/data/datasource/profile_remote_datasource_impl.dart';
 import 'package:daymark_tracking/features/profile/data/repository/profile_repository_impl.dart';
@@ -285,6 +294,39 @@ void setupInjection() {
       getIt<GetCalendarDayUseCase>(),
       getIt<MarkDayCompletedUseCase>(),
       getIt<UndoManualCompletionUseCase>(),
+    ),
+  );
+
+  // Insight Data
+  getIt.registerLazySingleton<InsightRemoteDataSource>(
+    () => InsightRemoteDataSourceImpl(getIt<DioClient>()),
+  );
+
+  getIt.registerLazySingleton<InsightRepository>(
+    () => InsightRepositoryImpl(getIt<InsightRemoteDataSource>()),
+  );
+
+  // Insight Use Cases
+  getIt.registerFactory<GetProductivityOverviewUseCase>(
+    () => GetProductivityOverviewUseCase(getIt<InsightRepository>()),
+  );
+  getIt.registerFactory<GetWeeklyProductivityUseCase>(
+    () => GetWeeklyProductivityUseCase(getIt<InsightRepository>()),
+  );
+  getIt.registerFactory<GetProductivityStreaksUseCase>(
+    () => GetProductivityStreaksUseCase(getIt<InsightRepository>()),
+  );
+  getIt.registerFactory<GetProductivityHeatmapUseCase>(
+    () => GetProductivityHeatmapUseCase(getIt<InsightRepository>()),
+  );
+
+  // Insight Cubit
+  getIt.registerFactory<InsightCubit>(
+    () => InsightCubit(
+      getIt<GetProductivityOverviewUseCase>(),
+      getIt<GetWeeklyProductivityUseCase>(),
+      getIt<GetProductivityStreaksUseCase>(),
+      getIt<GetProductivityHeatmapUseCase>(),
     ),
   );
 }
