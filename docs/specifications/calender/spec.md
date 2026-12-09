@@ -50,7 +50,7 @@ Display five states using this precedence:
 5. Pending: current/future date with 0% completion.
 6. Partial: current/future date above 0% and below 80%.
 
-Productivity owns task-derived calculations and missed-day rules. Calendar consumes authoritative results. `completion_source` distinguishes `manual` and `task_derived`. No Scheduled Tasks overrides every other state.
+Productivity owns task-derived calculations and missed-day rules. Calendar consumes authoritative results. `completion_source` distinguishes `manual` (manual completion override), `automatic` (task-derived ≥80% completion), and `none` (not completed or no scheduled tasks). No Scheduled Tasks overrides every other state.
 
 ## 7. Manual Day Completion
 

@@ -153,19 +153,6 @@ class CalendarPage extends StatelessWidget {
                     ],
                   ),
                 if (isLoading) const LinearProgressIndicator(),
-                if (state is CalendarError)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: MaterialBanner(
-                      content: Text(state.failure.message),
-                      actions: <Widget>[
-                        TextButton(
-                          onPressed: cubit.refresh,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
                 if (state.viewMode == CalendarViewMode.month) ...<Widget>[
                   CalendarMonthView(
                     focusedMonth: state.focusedMonth,
@@ -191,6 +178,7 @@ class CalendarPage extends StatelessWidget {
                   isSubmitting: isSubmitting,
                   onMarkCompleted: cubit.markSelectedDayCompleted,
                   onUndoManualCompletion: cubit.undoSelectedDayCompletion,
+                  onRetry: cubit.refresh,
                 ),
               ],
             ),

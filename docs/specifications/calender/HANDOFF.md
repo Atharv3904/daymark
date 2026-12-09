@@ -126,3 +126,48 @@
   - Full backend suite (`PYTHONPATH=. .venv/bin/pytest -v`): **28/28 passed**.
 - **Remaining Gaps:**
   - None for Calendar backend or Flutter frontend.
+
+---
+
+### Performance Test 1: Calendar Feature Verification — COMPLETED
+
+- **Verification Results (Frontend):**
+  - Dart formatting check: **PASS** (32 files checked; 0 files changed).
+  - `flutter analyze`: **PASS** (no issues found).
+  - Calendar tests (`flutter test test/features/calender/`): **16 passed, 0 failed**.
+  - Full Flutter test suite (`flutter test`): **85 passed, 0 failed**.
+  - Existing unrelated warning: profile widget hit-test warning at `test/features/profile/profile_test.dart:433`.
+- **Scope & State:** No files modified, created, or deleted during verification.
+
+---
+
+### Calendar Module QA, Bug Fixing & Test Coverage (Stages 5–7) — COMPLETED
+
+- **Files Modified (Frontend):**
+  - `lib/features/calender/presentation/cubit/calendar_cubit.dart`: Added `reset()`, `close()`, and coalesced in-flight refresh handling (`_pendingRefresh`).
+  - `lib/main.dart`: Provided `CalendarCubit` at root, wired `AuthSessionAuthenticated`/`AuthSessionUnauthenticated` lifecycle, and wired `TaskCubit` `TaskActionSuccess` → `CalendarCubit.refresh()`.
+  - `lib/features/calender/presentation/pages/calendar_page.dart`: Removed duplicate persistent `MaterialBanner` when `hasAnyData == true`, keeping `GlobalSnackbar.showError`.
+  - Tests: `test/features/calender/calendar_cubit_test.dart`, `test/features/calender/calendar_page_test.dart`, `test/main_startup_test.dart`.
+- **Verification Results:**
+  - `dart format` (6 changed Dart files): **PASS** (0 changed).
+  - `flutter analyze`: **PASS** (No issues found).
+  - `flutter test test/features/calender/`: **22 passed, 0 failed**.
+  - `flutter test`: **91 passed, 0 failed** (pre-existing hit-test warning in `test/features/profile/profile_test.dart:433` only).
+- **Unresolved Limitation:** `GET /api/v1/calendar/day` returns summary/history and tasks in a single payload, so unavailable history cannot be distinguished from task-request failure under the current REST contract.
+
+---
+
+### Calendar API Contract Resolution (Partial Failures & `completion_source`) — COMPLETED
+
+- **Files Modified (Frontend):**
+  - `docs/specifications/calender/spec.md`: Aligned `completion_source` documentation to `manual | automatic | none`.
+  - `lib/features/calender/domain/entity/calendar_day_detail_entity.dart`: Added `CalendarSectionErrorEntity` and nullable `summary`, `historyError`, `tasksError`.
+  - `lib/features/calender/data/model/calendar_day_detail_model.dart`: Added `CalendarSectionErrorModel` and nullable `summary`/`history_error`/`tasks_error` serialization and `copyWith`.
+  - `lib/features/calender/presentation/widgets/calendar_day_detail_view.dart` & `pages/calendar_page.dart`: Added distinct history vs. tasks error cards (`calendar-history-retry-btn`, `calendar-tasks-retry-btn`) wired to `cubit.refresh()`, hid manual-completion controls when history is unavailable, and suppressed empty-tasks text when `tasksError != null`.
+  - Tests: `test/features/calender/calendar_model_entity_test.dart`, `test/features/calender/calendar_repository_test.dart`, `test/features/calender/calendar_page_test.dart`.
+- **Verification Results:**
+  - `dart format` (7 changed Dart files): **PASS** (`Formatted 7 files (0 changed) in 0.07 seconds.`).
+  - `flutter analyze`: **PASS** (`No issues found! (ran in 2.1s)`).
+  - `flutter test test/features/calender/`: **24 passed, 0 failed**.
+  - `flutter test`: **93 passed, 0 failed** (pre-existing hit-test warning in `test/features/profile/profile_test.dart:433` only).
+- **Remaining Limitation:** Section retry buttons call `CalendarCubit.refresh()`, which re-fetches `/api/v1/calendar/day` as a single endpoint while preserving selected date, active view mode, and healthy data.

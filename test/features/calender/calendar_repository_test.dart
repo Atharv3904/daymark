@@ -160,6 +160,48 @@ void main() {
           }
           if (options.path == '/api/v1/calendar/day') {
             expect(options.queryParameters['date'], '2026-12-07');
+            if (mode == 'partial_history_error') {
+              handler.resolve(
+                Response<dynamic>(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: <String, dynamic>{
+                    'summary': null,
+                    'timezone': 'Asia/Kolkata',
+                    'current_local_date': '2026-12-07',
+                    'tasks': const <Map<String, dynamic>>[],
+                    'manual_completion_at': null,
+                    'history_error': <String, dynamic>{
+                      'code': 'CALENDAR_HISTORY_UNAVAILABLE',
+                      'message': 'History unavailable.',
+                    },
+                    'tasks_error': null,
+                  },
+                ),
+              );
+              return;
+            }
+            if (mode == 'partial_tasks_error') {
+              handler.resolve(
+                Response<dynamic>(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: <String, dynamic>{
+                    'summary': _dayJson(),
+                    'timezone': 'Asia/Kolkata',
+                    'current_local_date': '2026-12-07',
+                    'tasks': const <Map<String, dynamic>>[],
+                    'manual_completion_at': null,
+                    'history_error': null,
+                    'tasks_error': <String, dynamic>{
+                      'code': 'CALENDAR_TASKS_UNAVAILABLE',
+                      'message': 'Tasks unavailable.',
+                    },
+                  },
+                ),
+              );
+              return;
+            }
             handler.resolve(
               Response<dynamic>(
                 requestOptions: options,
@@ -303,5 +345,30 @@ void main() {
       netErr,
       const Left<AppFailure, CalendarMonthEntity>(NetworkFailure()),
     );
+
+    mode = 'partial_history_error';
+    final partialHist = await getDay.execute(
+      GetCalendarDayParams(date: DateTime(2026, 12, 7)),
+    );
+    final CalendarDayDetailEntity partialHistEntity = partialHist.getOrElse(
+      () => throw StateError('fail'),
+    );
+    expect(partialHistEntity.summary, isNull);
+    expect(
+      partialHistEntity.historyError?.code,
+      'CALENDAR_HISTORY_UNAVAILABLE',
+    );
+    expect(partialHistEntity.tasksError, isNull);
+
+    mode = 'partial_tasks_error';
+    final partialTasks = await getDay.execute(
+      GetCalendarDayParams(date: DateTime(2026, 12, 7)),
+    );
+    final CalendarDayDetailEntity partialTasksEntity = partialTasks.getOrElse(
+      () => throw StateError('fail'),
+    );
+    expect(partialTasksEntity.summary, isNotNull);
+    expect(partialTasksEntity.historyError, isNull);
+    expect(partialTasksEntity.tasksError?.code, 'CALENDAR_TASKS_UNAVAILABLE');
   });
 }

@@ -11,6 +11,7 @@ import 'package:daymark_tracking/core/theme/app_theme.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_state.dart';
+import 'package:daymark_tracking/features/calender/presentation/cubit/calendar_cubit.dart';
 import 'package:daymark_tracking/features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'package:daymark_tracking/features/insight/presentation/cubit/insight_cubit.dart';
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
@@ -87,6 +88,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
   late final ThemeCubit _themeCubit;
   late final ProfileCubit _profileCubit;
   late final DashboardCubit _dashboardCubit;
+  late final CalendarCubit _calendarCubit;
   late final InsightCubit _insightCubit;
   late final TaskCubit _taskCubit;
   late final AppRouter _appRouter;
@@ -99,6 +101,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
     _themeCubit = getIt<ThemeCubit>();
     _profileCubit = getIt<ProfileCubit>();
     _dashboardCubit = getIt<DashboardCubit>();
+    _calendarCubit = getIt<CalendarCubit>();
     _insightCubit = getIt<InsightCubit>();
     _taskCubit = getIt<TaskCubit>();
     _appRouter = AppRouter(_sessionCubit);
@@ -111,6 +114,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
     _deepLinkService.dispose();
     _taskCubit.close();
     _insightCubit.close();
+    _calendarCubit.close();
     _dashboardCubit.close();
     _profileCubit.close();
     _appRouter.dispose();
@@ -125,6 +129,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
         BlocProvider<ThemeCubit>.value(value: _themeCubit),
         BlocProvider<ProfileCubit>.value(value: _profileCubit),
         BlocProvider<DashboardCubit>.value(value: _dashboardCubit),
+        BlocProvider<CalendarCubit>.value(value: _calendarCubit),
         BlocProvider<InsightCubit>.value(value: _insightCubit),
         BlocProvider<TaskCubit>.value(value: _taskCubit),
       ],
@@ -135,12 +140,14 @@ class _DayMarkAppState extends State<DayMarkApp> {
               if (state is AuthSessionAuthenticated) {
                 _profileCubit.loadProfile();
                 _dashboardCubit.loadDashboard();
+                _calendarCubit.loadInitial();
                 _insightCubit.loadInsights();
                 _taskCubit.loadTasksAndCategories();
               } else if (state is AuthSessionUnauthenticated) {
                 _themeCubit.resetToDefault();
                 _profileCubit.reset();
                 _dashboardCubit.reset();
+                _calendarCubit.reset();
                 _insightCubit.reset();
                 _taskCubit.reset();
               }
@@ -151,6 +158,7 @@ class _DayMarkAppState extends State<DayMarkApp> {
                 current is TaskActionSuccess && previous != current,
             listener: (BuildContext context, TaskState state) {
               _dashboardCubit.refresh();
+              _calendarCubit.refresh();
               _insightCubit.refresh();
             },
           ),

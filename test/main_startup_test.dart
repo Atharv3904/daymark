@@ -3,6 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
+import 'package:daymark_tracking/features/calender/domain/entity/calendar_day_detail_entity.dart';
+import 'package:daymark_tracking/features/calender/domain/entity/calendar_day_entity.dart';
+import 'package:daymark_tracking/features/calender/domain/entity/calendar_month_entity.dart';
+import 'package:daymark_tracking/features/calender/domain/entity/calendar_week_entity.dart';
+import 'package:daymark_tracking/features/calender/domain/params/calendar_params.dart';
+import 'package:daymark_tracking/features/calender/domain/repository/calendar_repository.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/get_calendar_day_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/get_calendar_month_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/get_calendar_week_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/mark_day_completed_usecase.dart';
+import 'package:daymark_tracking/features/calender/domain/usecases/undo_manual_completion_usecase.dart';
+import 'package:daymark_tracking/features/calender/presentation/cubit/calendar_cubit.dart';
+import 'package:daymark_tracking/features/calender/presentation/cubit/calendar_state.dart';
 import 'package:daymark_tracking/features/dashboard/domain/entity/dashboard_entity.dart';
 import 'package:daymark_tracking/features/dashboard/domain/params/dashboard_params.dart';
 import 'package:daymark_tracking/features/dashboard/domain/repository/dashboard_repository.dart';
@@ -159,6 +172,65 @@ class _StubTaskRepository implements TaskRepository {
       throw UnimplementedError();
 }
 
+class _StubCalendarRepository implements CalendarRepository {
+  @override
+  Future<Either<AppFailure, CalendarMonthEntity>> getMonth(
+    GetCalendarMonthParams params,
+  ) async {
+    final DateTime d = DateTime(params.year, params.month, 1);
+    return Right<AppFailure, CalendarMonthEntity>(
+      CalendarMonthEntity(
+        year: params.year,
+        month: params.month,
+        timezone: 'Asia/Kolkata',
+        currentLocalDate: d,
+        days: const <CalendarDaySummaryEntity>[],
+      ),
+    );
+  }
+
+  @override
+  Future<Either<AppFailure, CalendarWeekEntity>> getWeek(
+    GetCalendarWeekParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, CalendarDayDetailEntity>> getDay(
+    GetCalendarDayParams params,
+  ) async {
+    final CalendarDaySummaryEntity summary = CalendarDaySummaryEntity(
+      date: params.date,
+      status: CalendarDayState.noScheduledTasks,
+      completionPercentage: null,
+      totalTasks: 0,
+      completedTasks: 0,
+      pendingTasks: 0,
+      overdueTasks: 0,
+      isManuallyCompleted: false,
+      completionSource: CalendarCompletionSource.none,
+      isCurrentDay: true,
+    );
+    return Right<AppFailure, CalendarDayDetailEntity>(
+      CalendarDayDetailEntity(
+        summary: summary,
+        timezone: 'Asia/Kolkata',
+        currentLocalDate: params.date,
+        tasks: const <TaskEntity>[],
+      ),
+    );
+  }
+
+  @override
+  Future<Either<AppFailure, CalendarDaySummaryEntity>> markDayCompleted(
+    ManualDayCompletionParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, CalendarDaySummaryEntity>> undoManualCompletion(
+    ManualDayCompletionParams params,
+  ) => throw UnimplementedError();
+}
+
 void main() {
   testWidgets('StartupErrorApp renders fallback error screen', (
     WidgetTester tester,
@@ -201,7 +273,16 @@ void main() {
         UpdateCategoryUseCase(taskRepo),
         DeleteCategoryUseCase(taskRepo),
       );
+      final CalendarRepository calendarRepo = _StubCalendarRepository();
+      final CalendarCubit calendarCubit = CalendarCubit(
+        GetCalendarMonthUseCase(calendarRepo),
+        GetCalendarWeekUseCase(calendarRepo),
+        GetCalendarDayUseCase(calendarRepo),
+        MarkDayCompletedUseCase(calendarRepo),
+        UndoManualCompletionUseCase(calendarRepo),
+      );
       addTearDown(() async {
+        await calendarCubit.close();
         await taskCubit.close();
         await dashboardCubit.close();
         await profileCubit.close();
@@ -210,18 +291,22 @@ void main() {
 
       await profileCubit.loadProfile();
       await dashboardCubit.loadDashboard();
+      await calendarCubit.loadInitial();
       await taskCubit.loadTasksAndCategories();
 
       expect(profileCubit.state, isA<ProfileLoaded>());
       expect(dashboardCubit.state, isA<DashboardLoaded>());
+      expect(calendarCubit.state, isA<CalendarLoaded>());
       expect(taskCubit.state, isA<TaskLoaded>());
 
       profileCubit.reset();
       dashboardCubit.reset();
+      calendarCubit.reset();
       taskCubit.reset();
 
       expect(profileCubit.state, const ProfileInitial());
       expect(dashboardCubit.state, const DashboardInitial());
+      expect(calendarCubit.state, isA<CalendarInitial>());
       expect(taskCubit.state, const TaskInitial());
     },
   );

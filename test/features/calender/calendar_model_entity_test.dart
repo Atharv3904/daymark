@@ -196,4 +196,41 @@ void main() {
       equals(detailEntity),
     );
   });
+
+  test('CalendarDayDetailModel handles partial-failure summary null, history_error, and tasks_error', () {
+    final CalendarDayDetailModel histFailModel =
+        CalendarDayDetailModel.fromJson(<String, dynamic>{
+          'summary': null,
+          'timezone': 'Asia/Kolkata',
+          'current_local_date': '2026-12-07',
+          'tasks': <Map<String, dynamic>>[_sampleTaskJson()],
+          'manual_completion_at': null,
+          'history_error': <String, dynamic>{
+            'code': 'CALENDAR_HISTORY_UNAVAILABLE',
+            'message': 'History unavailable',
+          },
+          'tasks_error': null,
+        });
+    final CalendarDayDetailEntity histFailEntity = histFailModel.toEntity();
+    expect(histFailEntity.summary, isNull);
+    expect(histFailEntity.historyError?.code, 'CALENDAR_HISTORY_UNAVAILABLE');
+    expect(histFailEntity.tasksError, isNull);
+    expect(histFailEntity.tasks.length, 1);
+    expect(
+      CalendarDayDetailModel.fromEntity(histFailEntity).toEntity(),
+      equals(histFailEntity),
+    );
+
+    final CalendarDayDetailModel cleared = histFailModel.copyWith(
+      summary: null,
+      historyError: null,
+      tasksError: const CalendarSectionErrorModel(
+        code: 'CALENDAR_TASKS_UNAVAILABLE',
+        message: 'Tasks unavailable',
+      ),
+    );
+    expect(cleared.summary, isNull);
+    expect(cleared.historyError, isNull);
+    expect(cleared.tasksError?.code, 'CALENDAR_TASKS_UNAVAILABLE');
+  });
 }

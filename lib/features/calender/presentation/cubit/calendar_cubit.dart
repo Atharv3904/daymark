@@ -20,6 +20,11 @@ class CalendarCubit extends Cubit<CalendarState> {
   final GetCalendarDayUseCase _getCalendarDayUseCase;
   final MarkDayCompletedUseCase _markDayCompletedUseCase;
   final UndoManualCompletionUseCase _undoManualCompletionUseCase;
+  final DateTime? _initialNow;
+
+  bool _isInFlight = false;
+  bool _pendingRefresh = false;
+  int _generation = 0;
 
   CalendarCubit(
     this._getCalendarMonthUseCase,
@@ -28,7 +33,8 @@ class CalendarCubit extends Cubit<CalendarState> {
     this._markDayCompletedUseCase,
     this._undoManualCompletionUseCase, {
     DateTime? initialNow,
-  }) : super(CalendarInitial(now: initialNow));
+  }) : _initialNow = initialNow,
+       super(CalendarInitial(now: initialNow));
 
   Future<void> loadInitial({DateTime? initialDate}) async {
     final DateTime targetDate = normalizeCalendarDate(
@@ -94,6 +100,12 @@ class CalendarCubit extends Cubit<CalendarState> {
   }
 
   Future<void> refresh() async {
+    if (_isInFlight ||
+        state is CalendarLoading ||
+        state is CalendarSubmitting) {
+      _pendingRefresh = true;
+      return;
+    }
     await _loadForState(
       viewMode: state.viewMode,
       selectedDate: state.selectedDate,
@@ -101,9 +113,24 @@ class CalendarCubit extends Cubit<CalendarState> {
     );
   }
 
-  Future<void> markSelectedDayCompleted() async {
-    if (state is CalendarSubmitting) return;
+  void reset() {
+    _generation++;
+    _pendingRefresh = false;
+    _isInFlight = false;
+    emit(CalendarInitial(now: _initialNow));
+  }
 
+  @override
+  Future<void> close() {
+    _pendingRefresh = false;
+    return super.close();
+  }
+
+  Future<void> markSelectedDayCompleted() async {
+    if (_isInFlight || state is CalendarSubmitting) return;
+
+    final int requestGeneration = _generation;
+    _isInFlight = true;
     emit(
       CalendarSubmitting(
         viewMode: state.viewMode,
@@ -116,10 +143,16 @@ class CalendarCubit extends Cubit<CalendarState> {
       ),
     );
 
-    final Either<AppFailure, CalendarDaySummaryEntity> result =
-        await _markDayCompletedUseCase.execute(
-          ManualDayCompletionParams(date: state.selectedDate),
-        );
+    final Either<AppFailure, CalendarDaySummaryEntity> result;
+    try {
+      result = await _markDayCompletedUseCase.execute(
+        ManualDayCompletionParams(date: state.selectedDate),
+      );
+    } finally {
+      _isInFlight = false;
+    }
+
+    if (isClosed || requestGeneration != _generation) return;
 
     await result.fold(
       (AppFailure failure) async {
@@ -135,6 +168,7 @@ class CalendarCubit extends Cubit<CalendarState> {
             dayDetail: state.dayDetail,
           ),
         );
+        await _drainPendingRefresh(requestGeneration);
       },
       (_) async {
         await _loadForState(
@@ -148,8 +182,10 @@ class CalendarCubit extends Cubit<CalendarState> {
   }
 
   Future<void> undoSelectedDayCompletion() async {
-    if (state is CalendarSubmitting) return;
+    if (_isInFlight || state is CalendarSubmitting) return;
 
+    final int requestGeneration = _generation;
+    _isInFlight = true;
     emit(
       CalendarSubmitting(
         viewMode: state.viewMode,
@@ -162,10 +198,16 @@ class CalendarCubit extends Cubit<CalendarState> {
       ),
     );
 
-    final Either<AppFailure, CalendarDaySummaryEntity> result =
-        await _undoManualCompletionUseCase.execute(
-          ManualDayCompletionParams(date: state.selectedDate),
-        );
+    final Either<AppFailure, CalendarDaySummaryEntity> result;
+    try {
+      result = await _undoManualCompletionUseCase.execute(
+        ManualDayCompletionParams(date: state.selectedDate),
+      );
+    } finally {
+      _isInFlight = false;
+    }
+
+    if (isClosed || requestGeneration != _generation) return;
 
     await result.fold(
       (AppFailure failure) async {
@@ -181,6 +223,7 @@ class CalendarCubit extends Cubit<CalendarState> {
             dayDetail: state.dayDetail,
           ),
         );
+        await _drainPendingRefresh(requestGeneration);
       },
       (_) async {
         await _loadForState(
@@ -207,6 +250,10 @@ class CalendarCubit extends Cubit<CalendarState> {
     required DateTime focusedMonth,
     String? actionMessage,
   }) async {
+    final int requestGeneration = _generation;
+    _pendingRefresh = false;
+    _isInFlight = true;
+
     emit(
       CalendarLoading(
         viewMode: viewMode,
@@ -225,41 +272,49 @@ class CalendarCubit extends Cubit<CalendarState> {
     DateTime currentLocalDate = state.currentLocalDate;
     AppFailure? failure;
 
-    if (viewMode == CalendarViewMode.month) {
-      final Either<AppFailure, CalendarMonthEntity> monthResult =
-          await _getCalendarMonthUseCase.execute(
-            GetCalendarMonthParams(
-              year: focusedMonth.year,
-              month: focusedMonth.month,
-            ),
-          );
-      monthResult.fold((AppFailure f) => failure = f, (CalendarMonthEntity m) {
-        monthData = m;
-        currentLocalDate = normalizeCalendarDate(m.currentLocalDate);
-      });
-    } else if (viewMode == CalendarViewMode.week) {
-      final Either<AppFailure, CalendarWeekEntity> weekResult =
-          await _getCalendarWeekUseCase.execute(
-            GetCalendarWeekParams(date: selectedDate),
-          );
-      weekResult.fold((AppFailure f) => failure = f, (CalendarWeekEntity w) {
-        weekData = w;
-        currentLocalDate = normalizeCalendarDate(w.currentLocalDate);
-      });
+    try {
+      if (viewMode == CalendarViewMode.month) {
+        final Either<AppFailure, CalendarMonthEntity> monthResult =
+            await _getCalendarMonthUseCase.execute(
+              GetCalendarMonthParams(
+                year: focusedMonth.year,
+                month: focusedMonth.month,
+              ),
+            );
+        monthResult.fold((AppFailure f) => failure = f, (
+          CalendarMonthEntity m,
+        ) {
+          monthData = m;
+          currentLocalDate = normalizeCalendarDate(m.currentLocalDate);
+        });
+      } else if (viewMode == CalendarViewMode.week) {
+        final Either<AppFailure, CalendarWeekEntity> weekResult =
+            await _getCalendarWeekUseCase.execute(
+              GetCalendarWeekParams(date: selectedDate),
+            );
+        weekResult.fold((AppFailure f) => failure = f, (CalendarWeekEntity w) {
+          weekData = w;
+          currentLocalDate = normalizeCalendarDate(w.currentLocalDate);
+        });
+      }
+
+      if (failure == null) {
+        final Either<AppFailure, CalendarDayDetailEntity> dayResult =
+            await _getCalendarDayUseCase.execute(
+              GetCalendarDayParams(date: selectedDate),
+            );
+        dayResult.fold((AppFailure f) => failure = f, (
+          CalendarDayDetailEntity d,
+        ) {
+          dayDetail = d;
+          currentLocalDate = normalizeCalendarDate(d.currentLocalDate);
+        });
+      }
+    } finally {
+      _isInFlight = false;
     }
 
-    if (failure == null) {
-      final Either<AppFailure, CalendarDayDetailEntity> dayResult =
-          await _getCalendarDayUseCase.execute(
-            GetCalendarDayParams(date: selectedDate),
-          );
-      dayResult.fold((AppFailure f) => failure = f, (
-        CalendarDayDetailEntity d,
-      ) {
-        dayDetail = d;
-        currentLocalDate = normalizeCalendarDate(d.currentLocalDate);
-      });
-    }
+    if (isClosed || requestGeneration != _generation) return;
 
     if (failure != null) {
       emit(
@@ -274,6 +329,7 @@ class CalendarCubit extends Cubit<CalendarState> {
           dayDetail: dayDetail,
         ),
       );
+      await _drainPendingRefresh(requestGeneration);
       return;
     }
 
@@ -289,5 +345,18 @@ class CalendarCubit extends Cubit<CalendarState> {
         actionMessage: actionMessage,
       ),
     );
+
+    await _drainPendingRefresh(requestGeneration);
+  }
+
+  Future<void> _drainPendingRefresh(int requestGeneration) async {
+    if (_pendingRefresh && !isClosed && requestGeneration == _generation) {
+      _pendingRefresh = false;
+      await _loadForState(
+        viewMode: state.viewMode,
+        selectedDate: state.selectedDate,
+        focusedMonth: state.focusedMonth,
+      );
+    }
   }
 }

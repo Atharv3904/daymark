@@ -13,6 +13,7 @@ class CalendarDayDetailView extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback onMarkCompleted;
   final VoidCallback onUndoManualCompletion;
+  final VoidCallback? onRetry;
 
   const CalendarDayDetailView({
     super.key,
@@ -22,6 +23,7 @@ class CalendarDayDetailView extends StatelessWidget {
     required this.isSubmitting,
     required this.onMarkCompleted,
     required this.onUndoManualCompletion,
+    this.onRetry,
   });
 
   @override
@@ -36,11 +38,14 @@ class CalendarDayDetailView extends StatelessWidget {
       );
     }
 
-    final CalendarDaySummaryEntity summary = current.summary;
+    final CalendarDaySummaryEntity? summary = current.summary;
+    final bool hasHistoryError =
+        current.historyError != null || summary == null;
     final bool isFuture = selectedDate.isAfter(currentLocalDate);
     final bool hasScheduledTasks =
-        summary.status != CalendarDayState.noScheduledTasks;
-    final bool canMarkManual = !isFuture && hasScheduledTasks;
+        summary != null && summary.status != CalendarDayState.noScheduledTasks;
+    final bool canMarkManual =
+        !hasHistoryError && !isFuture && hasScheduledTasks;
 
     return Card(
       child: Padding(
@@ -48,89 +53,101 @@ class CalendarDayDetailView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      formatCalendarDateOnly(summary.date),
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      summary.isCurrentDay
-                          ? 'Today (${current.timezone})'
-                          : current.timezone,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-                CalendarDayStateBadge(
-                  status: summary.status,
-                  completionSource: summary.completionSource,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: <Widget>[
-                _MetricChip(
-                  label: 'Tasks',
-                  value: '${summary.completedTasks}/${summary.totalTasks}',
-                ),
-                _MetricChip(
-                  label: 'Progress',
-                  value: summary.completionPercentage != null
-                      ? '${summary.completionPercentage}%'
-                      : '--',
-                ),
-                _MetricChip(
-                  label: 'Source',
-                  value: summary.completionSource.apiValue,
-                ),
-              ],
-            ),
-            if (current.manualCompletionAt != null) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                'Manually completed at: ${current.manualCompletionAt!.toLocal()}',
-                style: Theme.of(context).textTheme.bodySmall,
+            if (hasHistoryError) ...<Widget>[
+              _SectionErrorCard(
+                key: const ValueKey<String>('calendar-history-error'),
+                retryKey: const ValueKey<String>('calendar-history-retry-btn'),
+                title: 'Day history unavailable',
+                message:
+                    current.historyError?.message ??
+                    'Unable to load day summary and history right now.',
+                onRetry: onRetry,
               ),
+            ] else ...<Widget>[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        formatCalendarDateOnly(summary.date),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        summary.isCurrentDay
+                            ? 'Today (${current.timezone})'
+                            : current.timezone,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  CalendarDayStateBadge(
+                    status: summary.status,
+                    completionSource: summary.completionSource,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: <Widget>[
+                  _MetricChip(
+                    label: 'Tasks',
+                    value: '${summary.completedTasks}/${summary.totalTasks}',
+                  ),
+                  _MetricChip(
+                    label: 'Progress',
+                    value: summary.completionPercentage != null
+                        ? '${summary.completionPercentage}%'
+                        : '--',
+                  ),
+                  _MetricChip(
+                    label: 'Source',
+                    value: summary.completionSource.apiValue,
+                  ),
+                ],
+              ),
+              if (current.manualCompletionAt != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  'Manually completed at: ${current.manualCompletionAt!.toLocal()}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (summary.isManuallyCompleted)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey<String>('calendar-undo-manual-btn'),
+                    onPressed: isSubmitting ? null : onUndoManualCompletion,
+                    icon: const Icon(Icons.undo),
+                    label: Text(
+                      isSubmitting ? 'Updating...' : 'Undo Manual Completion',
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const ValueKey<String>('calendar-mark-manual-btn'),
+                    onPressed: (isSubmitting || !canMarkManual)
+                        ? null
+                        : onMarkCompleted,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: Text(
+                      isSubmitting
+                          ? 'Updating...'
+                          : 'Mark Day Completed Manually',
+                    ),
+                  ),
+                ),
             ],
-            const SizedBox(height: 12),
-            if (summary.isManuallyCompleted)
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  key: const ValueKey<String>('calendar-undo-manual-btn'),
-                  onPressed: isSubmitting ? null : onUndoManualCompletion,
-                  icon: const Icon(Icons.undo),
-                  label: Text(
-                    isSubmitting ? 'Updating...' : 'Undo Manual Completion',
-                  ),
-                ),
-              )
-            else
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const ValueKey<String>('calendar-mark-manual-btn'),
-                  onPressed: (isSubmitting || !canMarkManual)
-                      ? null
-                      : onMarkCompleted,
-                  icon: const Icon(Icons.check_circle_outline),
-                  label: Text(
-                    isSubmitting
-                        ? 'Updating...'
-                        : 'Mark Day Completed Manually',
-                  ),
-                ),
-              ),
             const Divider(height: 24),
             Text(
               'Scheduled Tasks',
@@ -138,7 +155,15 @@ class CalendarDayDetailView extends StatelessWidget {
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
-            if (current.tasks.isEmpty)
+            if (current.tasksError != null)
+              _SectionErrorCard(
+                key: const ValueKey<String>('calendar-tasks-error'),
+                retryKey: const ValueKey<String>('calendar-tasks-retry-btn'),
+                title: 'Unable to load scheduled tasks',
+                message: current.tasksError!.message,
+                onRetry: onRetry,
+              )
+            else if (current.tasks.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
@@ -184,6 +209,66 @@ class CalendarDayDetailView extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SectionErrorCard extends StatelessWidget {
+  final Key retryKey;
+  final String title;
+  final String message;
+  final VoidCallback? onRetry;
+
+  const _SectionErrorCard({
+    super.key,
+    required this.retryKey,
+    required this.title,
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.error_outline, size: 18, color: scheme.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(message, style: Theme.of(context).textTheme.bodySmall),
+          if (onRetry != null) ...<Widget>[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              key: retryKey,
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Retry'),
+            ),
+          ],
+        ],
       ),
     );
   }
