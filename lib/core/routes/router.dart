@@ -258,9 +258,21 @@ class AppRouter {
     if (_pendingDeepLinkRoute != null) {
       final String target = _pendingDeepLinkRoute!;
       _pendingDeepLinkRoute = null;
-      return target;
+      final String targetPath = Uri.parse(target).path;
+      final String? guardedRedirect = _redirectForAuthState(
+        session,
+        targetPath,
+      );
+      if (guardedRedirect != null) {
+        return guardedRedirect == loc ? null : guardedRedirect;
+      }
+      return target == state.uri.toString() ? null : target;
     }
 
+    return _redirectForAuthState(session, loc);
+  }
+
+  String? _redirectForAuthState(AuthSessionState session, String loc) {
     if (session is AuthSessionAuthenticated) {
       if (loc == AppRoutes.splash ||
           loc == AppRoutes.welcome ||

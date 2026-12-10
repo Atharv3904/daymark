@@ -78,6 +78,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await _dataSource.resetPassword(
         ResetPasswordRequestModel.fromParams(params),
       );
+      await _tokenStorage.clearTokens();
       return const Right(null);
     } on AppException catch (e) {
       if (e is AppInvalidCredentialsException ||
@@ -113,9 +114,22 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final String? token = await _tokenStorage.getAccessToken();
       if (token == null || token.isEmpty) {
-        return const Right(
-          AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
+        final String? refreshToken = await _tokenStorage.getRefreshToken();
+        if (refreshToken == null || refreshToken.isEmpty) {
+          return const Right(
+            AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
+          );
+        }
+        final AuthSessionModel refreshed = await _dataSource.refreshSession(
+          refreshToken,
         );
+        await _persistTokensIfPresent(refreshed);
+        if (refreshed.accessToken == null || refreshed.accessToken!.isEmpty) {
+          await _tokenStorage.clearTokens();
+          return const Right(
+            AuthSessionEntity(isAuthenticated: false, isEmailVerified: false),
+          );
+        }
       }
       await _dataSource.getCurrentUser();
       return const Right(

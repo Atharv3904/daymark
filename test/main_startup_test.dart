@@ -1,8 +1,28 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
+import 'package:daymark_tracking/core/get_it/get_injection.dart';
+import 'package:daymark_tracking/core/storage/theme_storage.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
+import 'package:daymark_tracking/features/authethication/domain/entity/auth_session_entity.dart';
+import 'package:daymark_tracking/features/authethication/domain/params/auth_params.dart';
+import 'package:daymark_tracking/features/authethication/domain/repository/auth_repository.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/check_session_usecase.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/sign_out_usecase.dart';
+import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
+import 'package:daymark_tracking/features/insight/domain/entity/heatmap_day_entity.dart';
+import 'package:daymark_tracking/features/insight/domain/entity/productivity_overview_entity.dart';
+import 'package:daymark_tracking/features/insight/domain/entity/streak_summary_entity.dart';
+import 'package:daymark_tracking/features/insight/domain/entity/weekly_productivity_entity.dart';
+import 'package:daymark_tracking/features/insight/domain/params/insight_params.dart';
+import 'package:daymark_tracking/features/insight/domain/repository/insight_repository.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_productivity_heatmap_usecase.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_productivity_overview_usecase.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_productivity_streaks_usecase.dart';
+import 'package:daymark_tracking/features/insight/domain/usecases/get_weekly_productivity_usecase.dart';
+import 'package:daymark_tracking/features/insight/presentation/cubit/insight_cubit.dart';
 import 'package:daymark_tracking/features/calender/domain/entity/calendar_day_detail_entity.dart';
 import 'package:daymark_tracking/features/calender/domain/entity/calendar_day_entity.dart';
 import 'package:daymark_tracking/features/calender/domain/entity/calendar_month_entity.dart';
@@ -310,4 +330,147 @@ void main() {
       expect(taskCubit.state, const TaskInitial());
     },
   );
+
+  testWidgets(
+    'DayMarkApp renders hydrated dark theme on first frame before auth/profile load',
+    (WidgetTester tester) async {
+      await getIt.reset();
+      addTearDown(getIt.reset);
+
+      final _InMemoryThemeStorage themeStorage = _InMemoryThemeStorage('dark');
+      final ThemeCubit themeCubit = ThemeCubit(themeStorage);
+      final _StubAuthRepository authRepo = _StubAuthRepository();
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(authRepo),
+        SignOutUseCase(authRepo),
+      );
+      final ProfileRepository profileRepo = _StubProfileRepository();
+      final ProfileCubit profileCubit = ProfileCubit(
+        GetProfileUseCase(profileRepo),
+        UpdateProfileUseCase(profileRepo),
+        UploadProfilePhotoUseCase(profileRepo),
+        DeleteProfilePhotoUseCase(profileRepo),
+        GetProfileSettingsUseCase(profileRepo),
+        UpdateProfileSettingsUseCase(profileRepo),
+        themeCubit,
+      );
+      final DashboardCubit dashboardCubit = DashboardCubit(
+        GetDashboardUseCase(_StubDashboardRepository()),
+      );
+      final CalendarRepository calendarRepo = _StubCalendarRepository();
+      final CalendarCubit calendarCubit = CalendarCubit(
+        GetCalendarMonthUseCase(calendarRepo),
+        GetCalendarWeekUseCase(calendarRepo),
+        GetCalendarDayUseCase(calendarRepo),
+        MarkDayCompletedUseCase(calendarRepo),
+        UndoManualCompletionUseCase(calendarRepo),
+      );
+      final InsightRepository insightRepo = _StubInsightRepository();
+      final InsightCubit insightCubit = InsightCubit(
+        GetProductivityOverviewUseCase(insightRepo),
+        GetWeeklyProductivityUseCase(insightRepo),
+        GetProductivityStreaksUseCase(insightRepo),
+        GetProductivityHeatmapUseCase(insightRepo),
+      );
+      final TaskRepository taskRepo = _StubTaskRepository();
+      final TaskCubit taskCubit = TaskCubit(
+        GetTasksUseCase(taskRepo),
+        CreateTaskUseCase(taskRepo),
+        UpdateTaskUseCase(taskRepo),
+        DeleteTaskUseCase(taskRepo),
+        GetCategoriesUseCase(taskRepo),
+        CreateCategoryUseCase(taskRepo),
+        UpdateCategoryUseCase(taskRepo),
+        DeleteCategoryUseCase(taskRepo),
+      );
+
+      getIt.registerSingleton<ThemeCubit>(themeCubit);
+      getIt.registerSingleton<AuthSessionCubit>(sessionCubit);
+      getIt.registerSingleton<ProfileCubit>(profileCubit);
+      getIt.registerSingleton<DashboardCubit>(dashboardCubit);
+      getIt.registerSingleton<CalendarCubit>(calendarCubit);
+      getIt.registerSingleton<InsightCubit>(insightCubit);
+      getIt.registerSingleton<TaskCubit>(taskCubit);
+
+      await getIt<ThemeCubit>().hydrate();
+      await tester.pumpWidget(const DayMarkApp());
+
+      final MaterialApp firstFrameApp = tester.widget<MaterialApp>(
+        find.byType(MaterialApp),
+      );
+      expect(firstFrameApp.themeMode, ThemeMode.dark);
+    },
+  );
+}
+
+class _InMemoryThemeStorage implements ThemeStorage {
+  String? _value;
+  _InMemoryThemeStorage(this._value);
+
+  @override
+  Future<void> clearThemePreference() async => _value = null;
+
+  @override
+  Future<String?> getThemePreference() async => _value;
+
+  @override
+  Future<void> saveThemePreference(String preference) async =>
+      _value = preference;
+}
+
+class _StubAuthRepository implements AuthRepository {
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> checkSession() async =>
+      const Right<AppFailure, AuthSessionEntity>(
+        AuthSessionEntity(isAuthenticated: true, isEmailVerified: true),
+      );
+
+  @override
+  Future<Either<AppFailure, void>> sendPasswordResetEmail(
+    ForgotPasswordParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> login(LoginParams params) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> register(
+    RegisterParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, void>> resetPassword(ResetPasswordParams params) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, void>> signOut({bool global = false}) async =>
+      const Right<AppFailure, void>(null);
+
+  @override
+  Future<Either<AppFailure, AuthSessionEntity>> verifyEmail(
+    VerifyEmailParams params,
+  ) => throw UnimplementedError();
+}
+
+class _StubInsightRepository implements InsightRepository {
+  @override
+  Future<Either<AppFailure, List<HeatmapDayEntity>>> getHeatmap(
+    GetProductivityHeatmapParams params,
+  ) async => const Left<AppFailure, List<HeatmapDayEntity>>(NetworkFailure());
+
+  @override
+  Future<Either<AppFailure, ProductivityOverviewEntity>> getOverview(
+    GetProductivityOverviewParams params,
+  ) async =>
+      const Left<AppFailure, ProductivityOverviewEntity>(NetworkFailure());
+
+  @override
+  Future<Either<AppFailure, StreakSummaryEntity>> getStreaks() async =>
+      const Left<AppFailure, StreakSummaryEntity>(NetworkFailure());
+
+  @override
+  Future<Either<AppFailure, WeeklyProductivityEntity>> getWeekly(
+    GetWeeklyProductivityParams params,
+  ) async => const Left<AppFailure, WeeklyProductivityEntity>(NetworkFailure());
 }

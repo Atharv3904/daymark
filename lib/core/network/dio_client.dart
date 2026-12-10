@@ -14,6 +14,7 @@ class DioClient {
     required TokenStorage tokenStorage,
     Dio? customDio,
     bool attachToken = true,
+    void Function()? onSessionExpired,
   }) : dio =
            customDio ??
            Dio(
@@ -47,6 +48,7 @@ class DioClient {
         tokenStorage,
         refreshDio: refreshDio,
         attachToken: attachToken,
+        onSessionExpired: onSessionExpired,
       ),
     );
   }

@@ -152,4 +152,37 @@ void main() {
     );
     expect(formCubit.state, const AuthFormError(InvalidCredentialsFailure()));
   });
+
+  test('AuthSessionCubit.expireSession transitions Authenticated to Unauthenticated once', () async {
+    await sessionCubit.checkSession();
+    expect(sessionCubit.state, const AuthSessionAuthenticated());
+
+    final List<AuthSessionState> emitted = <AuthSessionState>[];
+    final sub = sessionCubit.stream.listen(emitted.add);
+
+    sessionCubit.expireSession();
+    sessionCubit.expireSession();
+    await pumpEventQueue();
+    await sub.cancel();
+
+    expect(emitted, <AuthSessionState>[const AuthSessionUnauthenticated()]);
+  });
+
+  test(
+    'AuthSessionCubit.expireSession transitions Authenticated to Unauthenticated once',
+    () async {
+      await sessionCubit.checkSession();
+      expect(sessionCubit.state, const AuthSessionAuthenticated());
+
+      final List<AuthSessionState> emitted = <AuthSessionState>[];
+      final sub = sessionCubit.stream.listen(emitted.add);
+
+      sessionCubit.expireSession();
+      sessionCubit.expireSession();
+      await pumpEventQueue();
+      await sub.cancel();
+
+      expect(emitted, <AuthSessionState>[const AuthSessionUnauthenticated()]);
+    },
+  );
 }

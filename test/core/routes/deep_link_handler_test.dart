@@ -21,10 +21,16 @@ import 'package:daymark_tracking/features/authethication/domain/usecases/sign_ou
 import 'package:daymark_tracking/features/authethication/domain/usecases/verify_email_usecase.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_form_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
+import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_state.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   Completer<void>? signOutCompleter;
   bool authenticated = false;
+  AppFailure? resetPasswordFailure;
+  AuthSessionEntity loginResult = const AuthSessionEntity(
+    isAuthenticated: true,
+    isEmailVerified: true,
+  );
 
   @override
   Future<Either<AppFailure, AuthSessionEntity>> checkSession() async {
@@ -46,8 +52,9 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Either<AppFailure, AuthSessionEntity>> login(LoginParams params) =>
-      throw UnimplementedError();
+  Future<Either<AppFailure, AuthSessionEntity>> login(
+    LoginParams params,
+  ) async => Right(loginResult);
 
   @override
   Future<Either<AppFailure, AuthSessionEntity>> register(
@@ -55,8 +62,11 @@ class _FakeAuthRepository implements AuthRepository {
   ) => throw UnimplementedError();
 
   @override
-  Future<Either<AppFailure, void>> resetPassword(ResetPasswordParams params) =>
-      throw UnimplementedError();
+  Future<Either<AppFailure, void>> resetPassword(
+    ResetPasswordParams params,
+  ) async => resetPasswordFailure != null
+      ? Left(resetPasswordFailure!)
+      : const Right(null);
 
   @override
   Future<Either<AppFailure, void>> sendPasswordResetEmail(
@@ -66,7 +76,9 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<Either<AppFailure, AuthSessionEntity>> verifyEmail(
     VerifyEmailParams params,
-  ) => throw UnimplementedError();
+  ) async => Right(
+    AuthSessionEntity(isAuthenticated: authenticated, isEmailVerified: true),
+  );
 }
 
 void main() {
@@ -238,4 +250,349 @@ void main() {
       await sessionCubit.close();
     },
   );
+
+  testWidgets(
+    'AppRouter blocks protected deep link when session resolves to unauthenticated',
+    (WidgetTester tester) async {
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = false;
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      appRouter.handleDeepLinkRoute('/home');
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/welcome',
+      );
+
+      appRouter.dispose();
+      await sessionCubit.close();
+    },
+  );
+
+  testWidgets(
+    'AppRouter redirects protected deep link to verification-pending when pending',
+    (WidgetTester tester) async {
+      final _FakeAuthRepository repo = _FakeAuthRepository();
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      appRouter.handleDeepLinkRoute('/tasks');
+      sessionCubit.markVerificationPending();
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/verification-pending',
+      );
+
+      appRouter.dispose();
+      await sessionCubit.close();
+    },
+  );
+
+  testWidgets(
+    'AppRouter allows protected deep link after session resolves to authenticated',
+    (WidgetTester tester) async {
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = true;
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      appRouter.handleDeepLinkRoute('/tasks');
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/tasks',
+      );
+
+      appRouter.dispose();
+      await sessionCubit.close();
+    },
+  );
+
+  testWidgets(
+    'AppRouter preserves public verify-email callback when unauthenticated',
+    (WidgetTester tester) async {
+      await getIt.reset();
+      final AuthRepository repo = _FakeAuthRepository();
+      getIt.registerFactory<AuthFormCubit>(
+        () => AuthFormCubit(
+          RegisterUseCase(repo),
+          LoginUseCase(repo),
+          ForgotPasswordUseCase(repo),
+          ResetPasswordUseCase(repo),
+          VerifyEmailUseCase(repo),
+        ),
+      );
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      appRouter.handleDeepLinkRoute('/verify-email?token=verify_tok');
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // EmailVerificationPage opened /verify-email?token=verify_tok, ran
+      // verification with isAuthenticated=false, and routed to /login per spec.
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.toString(),
+        '/login',
+      );
+
+      appRouter.dispose();
+      await sessionCubit.close();
+      await getIt.reset();
+    },
+  );
+
+  testWidgets(
+    'AppRouter redirects from /home to /welcome when AuthSessionCubit.expireSession() is called',
+    (WidgetTester tester) async {
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = true;
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+
+      sessionCubit.expireSession();
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/welcome',
+      );
+
+      appRouter.dispose();
+      await sessionCubit.close();
+    },
+  );
+
+  testWidgets(
+    'Successful password reset with existing authenticated session clears session and navigates to /login without visiting /home',
+    (WidgetTester tester) async {
+      await getIt.reset();
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = true;
+      getIt.registerFactory<AuthFormCubit>(
+        () => AuthFormCubit(
+          RegisterUseCase(repo),
+          LoginUseCase(repo),
+          ForgotPasswordUseCase(repo),
+          ResetPasswordUseCase(repo),
+          VerifyEmailUseCase(repo),
+        ),
+      );
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      appRouter.handleDeepLinkRoute('/reset-password?token=recovery_tok');
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.toString(),
+        '/reset-password?token=recovery_tok',
+      );
+      expect(sessionCubit.state, const AuthSessionAuthenticated());
+
+      final List<String> visitedPaths = <String>[];
+      void listener() {
+        visitedPaths.add(
+          appRouter.router.routeInformationProvider.value.uri.path,
+        );
+      }
+
+      appRouter.router.routeInformationProvider.addListener(listener);
+
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'newpassword123',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'newpassword123',
+      );
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+
+      expect(sessionCubit.state, const AuthSessionUnauthenticated());
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/login',
+      );
+      expect(visitedPaths, isNot(contains('/home')));
+
+      appRouter.router.routeInformationProvider.removeListener(listener);
+      appRouter.dispose();
+      await sessionCubit.close();
+      await getIt.reset();
+    },
+  );
+
+  testWidgets(
+    'Invalid or expired reset token shows error and does not navigate to /login or /home',
+    (WidgetTester tester) async {
+      await getIt.reset();
+      final _FakeAuthRepository repo = _FakeAuthRepository()
+        ..authenticated = false
+        ..resetPasswordFailure = const InvalidResetLinkFailure();
+      getIt.registerFactory<AuthFormCubit>(
+        () => AuthFormCubit(
+          RegisterUseCase(repo),
+          LoginUseCase(repo),
+          ForgotPasswordUseCase(repo),
+          ResetPasswordUseCase(repo),
+          VerifyEmailUseCase(repo),
+        ),
+      );
+      final AuthSessionCubit sessionCubit = AuthSessionCubit(
+        CheckSessionUseCase(repo),
+        SignOutUseCase(repo),
+      );
+      final AppRouter appRouter = AppRouter(sessionCubit);
+
+      appRouter.handleDeepLinkRoute('/reset-password?token=expired_tok');
+
+      await tester.pumpWidget(
+        BlocProvider<AuthSessionCubit>.value(
+          value: sessionCubit,
+          child: MaterialApp.router(routerConfig: appRouter.router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'newpassword123',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'newpassword123',
+      );
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+
+      expect(
+        appRouter.router.routeInformationProvider.value.uri.path,
+        '/reset-password',
+      );
+      expect(
+        find.text(const InvalidResetLinkFailure().message),
+        findsOneWidget,
+      );
+
+      appRouter.dispose();
+      await sessionCubit.close();
+      await getIt.reset();
+    },
+  );
+
+  testWidgets('Normal login transitions to Authenticated and routes to /home', (
+    WidgetTester tester,
+  ) async {
+    await getIt.reset();
+    final _FakeAuthRepository repo = _FakeAuthRepository()
+      ..authenticated = false;
+    getIt.registerFactory<AuthFormCubit>(
+      () => AuthFormCubit(
+        RegisterUseCase(repo),
+        LoginUseCase(repo),
+        ForgotPasswordUseCase(repo),
+        ResetPasswordUseCase(repo),
+        VerifyEmailUseCase(repo),
+      ),
+    );
+    final AuthSessionCubit sessionCubit = AuthSessionCubit(
+      CheckSessionUseCase(repo),
+      SignOutUseCase(repo),
+    );
+    final AppRouter appRouter = AppRouter(sessionCubit);
+
+    await tester.pumpWidget(
+      BlocProvider<AuthSessionCubit>.value(
+        value: sessionCubit,
+        child: MaterialApp.router(routerConfig: appRouter.router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      appRouter.router.routeInformationProvider.value.uri.path,
+      '/welcome',
+    );
+
+    appRouter.router.go('/login');
+    await tester.pumpAndSettle();
+    expect(appRouter.router.routeInformationProvider.value.uri.path, '/login');
+
+    sessionCubit.markAuthenticated();
+    await tester.pumpAndSettle();
+
+    expect(appRouter.router.routeInformationProvider.value.uri.path, '/home');
+
+    appRouter.dispose();
+    await sessionCubit.close();
+    await getIt.reset();
+  });
 }

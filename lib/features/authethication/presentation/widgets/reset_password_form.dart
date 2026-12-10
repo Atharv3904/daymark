@@ -8,6 +8,7 @@ import 'package:daymark_tracking/core/theme/app_theme.dart';
 import 'package:daymark_tracking/features/authethication/domain/params/auth_params.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_form_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_form_state.dart';
+import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
 import 'package:daymark_tracking/features/authethication/presentation/widgets/auth_form_validators.dart';
 import 'package:daymark_tracking/features/authethication/presentation/widgets/glass_card.dart';
 import 'package:daymark_tracking/features/authethication/presentation/widgets/glass_text_field.dart';
@@ -51,6 +52,7 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
     return BlocConsumer<AuthFormCubit, AuthFormState>(
       listener: (BuildContext context, AuthFormState state) {
         if (state is AuthFormResetPasswordSuccess) {
+          context.read<AuthSessionCubit?>()?.expireSession();
           GlobalSnackbar.showSuccess(
             'Password updated. Please sign in.',
             context: context,

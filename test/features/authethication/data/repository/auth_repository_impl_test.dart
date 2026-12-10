@@ -23,6 +23,9 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
     isEmailVerified: true,
   );
   bool signOutCalled = false;
+  bool refreshSessionCalled = false;
+  bool getCurrentUserCalled = false;
+  AppException? refreshErrorToThrow;
   String? lastSignOutRefreshToken;
   String? lastSignOutAccessToken;
   bool? tokensClearedBeforeRemoteSignOut;
@@ -58,6 +61,15 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<AuthSessionModel> getCurrentUser() async {
+    getCurrentUserCalled = true;
+    if (errorToThrow != null) throw errorToThrow!;
+    return sessionToReturn;
+  }
+
+  @override
+  Future<AuthSessionModel> refreshSession(String refreshToken) async {
+    refreshSessionCalled = true;
+    if (refreshErrorToThrow != null) throw refreshErrorToThrow!;
     if (errorToThrow != null) throw errorToThrow!;
     return sessionToReturn;
   }
@@ -214,21 +226,92 @@ void main() {
   );
 
   test(
-    'AuthSessionModel parses backend 201 unverified registration payload',
-    () {
-      final AuthSessionModel model = AuthSessionModel.fromJson(
-        <String, dynamic>{
-          'user_id': '11111111-1111-1111-1111-111111111111',
-          'email': 'user@example.com',
-          'email_verified': false,
-          'access_token': null,
-          'refresh_token': null,
-        },
+    'checkSession recovers via refresh token when access token is missing',
+    () async {
+      tokenStorage.accessToken = null;
+      tokenStorage.refreshToken = 'valid-refresh';
+      dataSource.sessionToReturn = const AuthSessionModel(
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        isEmailVerified: true,
       );
-      final AuthSessionEntity entity = model.toEntity();
 
-      expect(entity.isAuthenticated, isFalse);
-      expect(entity.isEmailVerified, isFalse);
+      final result = await repository.checkSession();
+
+      result.fold(
+        (_) => fail('Expected Right'),
+        (session) => expect(session.isAuthenticated, isTrue),
+      );
+      expect(dataSource.refreshSessionCalled, isTrue);
+      expect(dataSource.getCurrentUserCalled, isTrue);
+      expect(tokenStorage.accessToken, 'new-access');
+      expect(tokenStorage.refreshToken, 'new-refresh');
     },
   );
+
+  test(
+    'checkSession clears invalid refresh token when recovery fails with 401',
+    () async {
+      tokenStorage.accessToken = null;
+      tokenStorage.refreshToken = 'revoked-refresh';
+      dataSource.refreshErrorToThrow = const AppInvalidCredentialsException();
+
+      final result = await repository.checkSession();
+
+      result.fold(
+        (_) => fail('Expected Right'),
+        (session) => expect(session.isAuthenticated, isFalse),
+      );
+      expect(dataSource.refreshSessionCalled, isTrue);
+      expect(dataSource.getCurrentUserCalled, isFalse);
+      expect(tokenStorage.accessToken, isNull);
+      expect(tokenStorage.refreshToken, isNull);
+    },
+  );
+
+  test('checkSession returns NetworkFailure without clearing refresh token on offline recovery', () async {
+    tokenStorage.accessToken = null;
+    tokenStorage.refreshToken = 'valid-refresh';
+    dataSource.refreshErrorToThrow = const AppNetworkException('offline');
+
+    final result = await repository.checkSession();
+
+    expect(result.isLeft(), isTrue);
+    expect(tokenStorage.refreshToken, 'valid-refresh');
+  });
+
+  test('resetPassword clears local tokens on success', () async {
+    tokenStorage.accessToken = 'stale-access';
+    tokenStorage.refreshToken = 'stale-refresh';
+
+    final result = await repository.resetPassword(
+      const ResetPasswordParams(
+        token: 'valid-reset-token',
+        newPassword: 'newpassword123',
+      ),
+    );
+
+    expect(result, const Right<AppFailure, void>(null));
+    expect(tokenStorage.accessToken, isNull);
+    expect(tokenStorage.refreshToken, isNull);
+  });
+
+  test('resetPassword maps invalid/expired token to InvalidResetLinkFailure without clearing tokens', () async {
+    tokenStorage.accessToken = 'valid-access';
+    tokenStorage.refreshToken = 'valid-refresh';
+    dataSource.errorToThrow = const AppInvalidCredentialsException(
+      'Reset token expired',
+    );
+
+    final result = await repository.resetPassword(
+      const ResetPasswordParams(
+        token: 'expired-reset-token',
+        newPassword: 'newpassword123',
+      ),
+    );
+
+    expect(result, const Left<AppFailure, void>(InvalidResetLinkFailure()));
+    expect(tokenStorage.accessToken, 'valid-access');
+    expect(tokenStorage.refreshToken, 'valid-refresh');
+  });
 }

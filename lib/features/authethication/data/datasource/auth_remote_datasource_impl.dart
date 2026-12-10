@@ -20,6 +20,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   static const String _registerPath = '/api/v1/auth/register';
   static const String _loginPath = '/api/v1/auth/login';
   static const String _mePath = '/api/v1/auth/me';
+  static const String _refreshPath = '/api/v1/auth/refresh';
   static const String _forgotPasswordPath = '/api/v1/auth/forgot-password';
   static const String _resetPasswordPath = '/api/v1/auth/reset-password';
   static const String _verifyEmailPath = '/api/v1/auth/verify-email';
@@ -59,6 +60,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return const AuthSessionModel(isEmailVerified: true);
       }
       throw const AppUnknownAuthException('Unexpected session response.');
+    } on DioException catch (e) {
+      throw _mapToAuthException(DioClient.mapDioException(e));
+    }
+  }
+
+  @override
+  Future<AuthSessionModel> refreshSession(String refreshToken) async {
+    try {
+      final Response<dynamic> response = await _client.dio.post(
+        _refreshPath,
+        data: <String, dynamic>{'refresh_token': refreshToken},
+      );
+      return _parseSession(response.data);
     } on DioException catch (e) {
       throw _mapToAuthException(DioClient.mapDioException(e));
     }

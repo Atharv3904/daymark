@@ -41,8 +41,14 @@ class ProfileCubit extends Cubit<ProfileState> {
       ),
     );
 
-    final profileResult = await _getProfileUseCase.execute();
-    final settingsResult = await _getProfileSettingsUseCase.execute();
+    final List<dynamic> results = await Future.wait<dynamic>(<Future<dynamic>>[
+      _getProfileUseCase.execute(),
+      _getProfileSettingsUseCase.execute(),
+    ]);
+    final Either<AppFailure, ProfileEntity> profileResult =
+        results[0] as Either<AppFailure, ProfileEntity>;
+    final Either<AppFailure, ProfileSettingsEntity> settingsResult =
+        results[1] as Either<AppFailure, ProfileSettingsEntity>;
 
     ProfileEntity? loadedProfile = state.currentProfile;
     ProfileSettingsEntity? loadedSettings = state.currentSettings;

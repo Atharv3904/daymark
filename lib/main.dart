@@ -22,6 +22,7 @@ Future<void> main() async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
     setupInjection();
+    await getIt<ThemeCubit>().hydrate();
 
     runApp(const DayMarkApp());
   } catch (error, stackTrace) {

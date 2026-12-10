@@ -10,6 +10,7 @@ abstract class AuthRemoteDataSource {
   Future<AuthSessionModel> register(RegistrationRequestModel model);
   Future<AuthSessionModel> login(LoginRequestModel model);
   Future<AuthSessionModel> getCurrentUser();
+  Future<AuthSessionModel> refreshSession(String refreshToken);
   Future<void> sendPasswordResetEmail(ForgotPasswordRequestModel model);
   Future<void> resetPassword(ResetPasswordRequestModel model);
   Future<AuthSessionModel> verifyEmail(VerifyEmailRequestModel model);

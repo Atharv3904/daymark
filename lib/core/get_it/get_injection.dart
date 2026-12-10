@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 
 import 'package:daymark_tracking/core/config/app_config.dart';
 import 'package:daymark_tracking/core/network/dio_client.dart';
+import 'package:daymark_tracking/core/storage/theme_storage.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource.dart';
@@ -86,15 +87,22 @@ void setupInjection() {
     () => SecureTokenStorageImpl(getIt<FlutterSecureStorage>()),
   );
 
+  getIt.registerLazySingleton<ThemeStorage>(
+    () => SecureThemeStorageImpl(getIt<FlutterSecureStorage>()),
+  );
+
   getIt.registerLazySingleton<DioClient>(
     () => DioClient(
       config: getIt<AppConfig>(),
       tokenStorage: getIt<TokenStorage>(),
       attachToken: true,
+      onSessionExpired: () => getIt<AuthSessionCubit>().expireSession(),
     ),
   );
 
-  getIt.registerLazySingleton<ThemeCubit>(() => ThemeCubit());
+  getIt.registerLazySingleton<ThemeCubit>(
+    () => ThemeCubit(getIt<ThemeStorage>()),
+  );
 
   // Auth Data
   getIt.registerLazySingleton<AuthRemoteDataSource>(

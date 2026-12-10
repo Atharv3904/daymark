@@ -40,6 +40,13 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
     emit(const AuthSessionAuthenticated());
   }
 
+  void expireSession() {
+    if (state is AuthSessionSigningOut || state is AuthSessionUnauthenticated) {
+      return;
+    }
+    emit(const AuthSessionUnauthenticated());
+  }
+
   Future<void> signOut({bool global = false}) async {
     if (state is AuthSessionSigningOut) return;
     emit(const AuthSessionSigningOut());
