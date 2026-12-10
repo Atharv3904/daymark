@@ -78,3 +78,5 @@ The curriculum calls this Surgical Delta Prompting. Instead of giving the agent 
 - DELTA_SPEC.md containing old and new contracts.
 - Only the impacted method or interface ranges.
 - Instructions to preserve unrelated implementation.
+
+Day 19 learning outcome: You can now audit whether every specification requirement has a corresponding test and whether that test actually passes.
