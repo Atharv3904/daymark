@@ -44,6 +44,10 @@ class AuthFormResetPasswordSuccess extends AuthFormState {
   const AuthFormResetPasswordSuccess();
 }
 
+class AuthFormChangePasswordSuccess extends AuthFormState {
+  const AuthFormChangePasswordSuccess();
+}
+
 class AuthFormEmailVerified extends AuthFormState {
   final AuthSessionEntity session;
 

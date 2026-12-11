@@ -7,6 +7,7 @@ import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
 import 'package:daymark_tracking/features/authethication/domain/entity/auth_session_entity.dart';
 import 'package:daymark_tracking/features/authethication/domain/params/auth_params.dart';
 import 'package:daymark_tracking/features/authethication/domain/repository/auth_repository.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/change_password_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/check_session_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/forgot_password_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/login_usecase.dart';
@@ -47,6 +48,16 @@ class _FakeAuthRepository implements AuthRepository {
   ) async => failure != null ? Left(failure!) : const Right(null);
 
   @override
+  Future<Either<AppFailure, void>> changePassword(
+    ChangePasswordParams params,
+  ) async => failure != null ? Left(failure!) : const Right(null);
+
+  @override
+  Future<Either<AppFailure, void>> deleteAccount(
+    DeleteAccountParams params,
+  ) async => failure != null ? Left(failure!) : const Right(null);
+
+  @override
   Future<Either<AppFailure, AuthSessionEntity>> verifyEmail(
     VerifyEmailParams params,
   ) async => failure != null ? Left(failure!) : Right(session);
@@ -82,6 +93,7 @@ void main() {
       ForgotPasswordUseCase(repository),
       ResetPasswordUseCase(repository),
       VerifyEmailUseCase(repository),
+      ChangePasswordUseCase(repository),
     );
   });
 
@@ -168,21 +180,44 @@ void main() {
     expect(emitted, <AuthSessionState>[const AuthSessionUnauthenticated()]);
   });
 
-  test(
-    'AuthSessionCubit.expireSession transitions Authenticated to Unauthenticated once',
-    () async {
-      await sessionCubit.checkSession();
-      expect(sessionCubit.state, const AuthSessionAuthenticated());
+  test('AuthSessionCubit.expireSession transitions Authenticated to Unauthenticated once', () async {
+    await sessionCubit.checkSession();
+    expect(sessionCubit.state, const AuthSessionAuthenticated());
 
-      final List<AuthSessionState> emitted = <AuthSessionState>[];
-      final sub = sessionCubit.stream.listen(emitted.add);
+    final List<AuthSessionState> emitted = <AuthSessionState>[];
+    final sub = sessionCubit.stream.listen(emitted.add);
 
-      sessionCubit.expireSession();
-      sessionCubit.expireSession();
-      await pumpEventQueue();
-      await sub.cancel();
+    sessionCubit.expireSession();
+    sessionCubit.expireSession();
+    await pumpEventQueue();
+    await sub.cancel();
 
-      expect(emitted, <AuthSessionState>[const AuthSessionUnauthenticated()]);
-    },
-  );
+    expect(emitted, <AuthSessionState>[const AuthSessionUnauthenticated()]);
+  });
+
+  test('AuthFormCubit emits ChangePasswordSuccess and Error cleanly', () async {
+    await formCubit.changePassword(
+      const ChangePasswordParams(
+        currentPassword: 'oldpassword123',
+        newPassword: 'newpassword123',
+      ),
+    );
+    expect(formCubit.state, const AuthFormChangePasswordSuccess());
+
+    repository.failure = const InvalidCredentialsFailure(
+      'Incorrect current password.',
+    );
+    await formCubit.changePassword(
+      const ChangePasswordParams(
+        currentPassword: 'wrongpassword',
+        newPassword: 'newpassword123',
+      ),
+    );
+    expect(
+      formCubit.state,
+      const AuthFormError(
+        InvalidCredentialsFailure('Incorrect current password.'),
+      ),
+    );
+  });
 }

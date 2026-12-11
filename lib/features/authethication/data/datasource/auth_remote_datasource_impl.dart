@@ -4,6 +4,8 @@ import 'package:daymark_tracking/core/errors/exceptions/app_exception.dart';
 import 'package:daymark_tracking/core/network/dio_client.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource.dart';
 import 'package:daymark_tracking/features/authethication/data/model/auth_session_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/change_password_request_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/delete_account_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/forgot_password_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/login_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/registration_request_model.dart';
@@ -23,6 +25,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   static const String _refreshPath = '/api/v1/auth/refresh';
   static const String _forgotPasswordPath = '/api/v1/auth/forgot-password';
   static const String _resetPasswordPath = '/api/v1/auth/reset-password';
+  static const String _changePasswordPath = '/api/v1/auth/change-password';
+  static const String _deleteAccountPath = '/api/v1/auth/delete-account';
   static const String _verifyEmailPath = '/api/v1/auth/verify-email';
   static const String _signOutPath = '/api/v1/auth/logout';
 
@@ -91,6 +95,24 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<void> resetPassword(ResetPasswordRequestModel model) async {
     try {
       await _client.dio.post(_resetPasswordPath, data: model.toJson());
+    } on DioException catch (e) {
+      throw _mapToAuthException(DioClient.mapDioException(e));
+    }
+  }
+
+  @override
+  Future<void> changePassword(ChangePasswordRequestModel model) async {
+    try {
+      await _client.dio.post(_changePasswordPath, data: model.toJson());
+    } on DioException catch (e) {
+      throw _mapToAuthException(DioClient.mapDioException(e));
+    }
+  }
+
+  @override
+  Future<void> deleteAccount(DeleteAccountRequestModel model) async {
+    try {
+      await _client.dio.post(_deleteAccountPath, data: model.toJson());
     } on DioException catch (e) {
       throw _mapToAuthException(DioClient.mapDioException(e));
     }

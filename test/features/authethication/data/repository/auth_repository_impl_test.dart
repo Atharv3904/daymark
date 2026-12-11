@@ -6,6 +6,8 @@ import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource.dart';
 import 'package:daymark_tracking/features/authethication/data/model/auth_session_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/change_password_request_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/delete_account_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/forgot_password_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/login_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/registration_request_model.dart';
@@ -50,6 +52,16 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<void> resetPassword(ResetPasswordRequestModel model) async {
+    if (errorToThrow != null) throw errorToThrow!;
+  }
+
+  @override
+  Future<void> changePassword(ChangePasswordRequestModel model) async {
+    if (errorToThrow != null) throw errorToThrow!;
+  }
+
+  @override
+  Future<void> deleteAccount(DeleteAccountRequestModel model) async {
     if (errorToThrow != null) throw errorToThrow!;
   }
 
@@ -313,5 +325,105 @@ void main() {
     expect(result, const Left<AppFailure, void>(InvalidResetLinkFailure()));
     expect(tokenStorage.accessToken, 'valid-access');
     expect(tokenStorage.refreshToken, 'valid-refresh');
+  });
+
+  test('changePassword clears local tokens on success', () async {
+    tokenStorage.accessToken = 'active-access';
+    tokenStorage.refreshToken = 'active-refresh';
+
+    final result = await repository.changePassword(
+      const ChangePasswordParams(
+        currentPassword: 'oldpassword123',
+        newPassword: 'newpassword123',
+      ),
+    );
+
+    expect(result, const Right<AppFailure, void>(null));
+    expect(tokenStorage.accessToken, isNull);
+    expect(tokenStorage.refreshToken, isNull);
+  });
+
+  test('changePassword maps wrong password to InvalidCredentialsFailure without clearing tokens', () async {
+    tokenStorage.accessToken = 'active-access';
+    tokenStorage.refreshToken = 'active-refresh';
+    dataSource.errorToThrow = const AppInvalidCredentialsException(
+      'Current password is incorrect.',
+    );
+
+    final result = await repository.changePassword(
+      const ChangePasswordParams(
+        currentPassword: 'wrongpassword',
+        newPassword: 'newpassword123',
+      ),
+    );
+
+    expect(
+      result,
+      const Left<AppFailure, void>(
+        InvalidCredentialsFailure('Current password is incorrect.'),
+      ),
+    );
+    expect(tokenStorage.accessToken, 'active-access');
+    expect(tokenStorage.refreshToken, 'active-refresh');
+  });
+
+  test(
+    'changePassword maps 422 ValidationException to ValidationFailure',
+    () async {
+      dataSource.errorToThrow = const AppUnknownAuthException(
+        'New password must be different from current password.',
+        422,
+      );
+
+      final result = await repository.changePassword(
+        const ChangePasswordParams(
+          currentPassword: 'samepassword',
+          newPassword: 'samepassword',
+        ),
+      );
+
+      expect(
+        result,
+        const Left<AppFailure, void>(
+          ValidationFailure(
+            'New password must be different from current password.',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('deleteAccount clears local tokens on success', () async {
+    tokenStorage.accessToken = 'active-access';
+    tokenStorage.refreshToken = 'active-refresh';
+
+    final result = await repository.deleteAccount(
+      const DeleteAccountParams(password: 'mypassword123'),
+    );
+
+    expect(result, const Right<AppFailure, void>(null));
+    expect(tokenStorage.accessToken, isNull);
+    expect(tokenStorage.refreshToken, isNull);
+  });
+
+  test('deleteAccount maps wrong password to InvalidCredentialsFailure without clearing tokens', () async {
+    tokenStorage.accessToken = 'active-access';
+    tokenStorage.refreshToken = 'active-refresh';
+    dataSource.errorToThrow = const AppInvalidCredentialsException(
+      'Invalid password.',
+    );
+
+    final result = await repository.deleteAccount(
+      const DeleteAccountParams(password: 'wrongpassword'),
+    );
+
+    expect(
+      result,
+      const Left<AppFailure, void>(
+        InvalidCredentialsFailure('Invalid password.'),
+      ),
+    );
+    expect(tokenStorage.accessToken, 'active-access');
+    expect(tokenStorage.refreshToken, 'active-refresh');
   });
 }

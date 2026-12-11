@@ -1,23 +1,53 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'package:daymark_tracking/core/theme/app_theme.dart';
 
 /// Circular user avatar with glowing blue-purple ring and camera badge.
-class ProfileAvatar extends StatelessWidget {
+class ProfileAvatar extends StatefulWidget {
   final String? photoUrl;
+  final Uint8List? previewBytes;
   final double radius;
   final VoidCallback? onCameraTap;
 
   const ProfileAvatar({
     super.key,
     required this.photoUrl,
+    this.previewBytes,
     this.radius = 48,
     this.onCameraTap,
   });
 
   @override
+  State<ProfileAvatar> createState() => _ProfileAvatarState();
+}
+
+class _ProfileAvatarState extends State<ProfileAvatar> {
+  bool _imageLoadFailed = false;
+
+  @override
+  void didUpdateWidget(covariant ProfileAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoUrl != widget.photoUrl ||
+        oldWidget.previewBytes != widget.previewBytes) {
+      _imageLoadFailed = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bool hasPhoto = photoUrl != null && photoUrl!.isNotEmpty;
+    final bool hasPreview =
+        widget.previewBytes != null && widget.previewBytes!.isNotEmpty;
+    final bool hasPhoto =
+        widget.photoUrl != null && widget.photoUrl!.isNotEmpty;
+    final bool showImage = (hasPreview || hasPhoto) && !_imageLoadFailed;
+    final ImageProvider<Object>? backgroundImage = showImage
+        ? (hasPreview
+              ? MemoryImage(widget.previewBytes!)
+              : NetworkImage(widget.photoUrl!))
+        : null;
+
     return Center(
       child: Stack(
         clipBehavior: Clip.none,
@@ -36,26 +66,33 @@ class ProfileAvatar extends StatelessWidget {
               ],
             ),
             child: CircleAvatar(
-              radius: radius,
+              radius: widget.radius,
               backgroundColor: AppTheme.bgDeepNavy,
-              backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
-              child: !hasPhoto
+              backgroundImage: backgroundImage,
+              onBackgroundImageError: backgroundImage != null
+                  ? (_, _) {
+                      if (mounted && !_imageLoadFailed) {
+                        setState(() => _imageLoadFailed = true);
+                      }
+                    }
+                  : null,
+              child: !showImage
                   ? Icon(
                       Icons.person_rounded,
-                      size: radius,
+                      size: widget.radius,
                       color: AppTheme.accentIceBlue,
                     )
                   : null,
             ),
           ),
-          if (onCameraTap != null)
+          if (widget.onCameraTap != null)
             Positioned(
               right: -2,
               bottom: -2,
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  onTap: onCameraTap,
+                  onTap: widget.onCameraTap,
                   customBorder: const CircleBorder(),
                   child: Container(
                     width: 34,

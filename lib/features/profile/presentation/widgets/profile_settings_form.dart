@@ -7,6 +7,7 @@ import 'package:daymark_tracking/core/present/widgets/global_snackbar.dart';
 import 'package:daymark_tracking/core/present/widgets/gradient_submit_button.dart';
 import 'package:daymark_tracking/core/routes/routes.dart';
 import 'package:daymark_tracking/core/theme/app_theme.dart';
+import 'package:daymark_tracking/features/authethication/presentation/cubit/auth_session_cubit.dart';
 import 'package:daymark_tracking/features/profile/domain/entity/profile_entity.dart';
 import 'package:daymark_tracking/features/profile/domain/params/profile_params.dart';
 import 'package:daymark_tracking/features/profile/presentation/cubit/profile_cubit.dart';
@@ -56,6 +57,15 @@ class _ProfileSettingsFormState extends State<ProfileSettingsForm> {
     setState(() => _dailyReminderTime = '$hh:$mm');
   }
 
+  Future<void> _confirmDeleteAccount() async {
+    final String? confirmedPassword = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+    if (confirmedPassword == null || !mounted) return;
+    await context.read<ProfileCubit>().deleteAccount(confirmedPassword);
+  }
+
   void _save() {
     context.read<ProfileCubit>().updateSettings(
       UpdateProfileSettingsParams(
@@ -75,6 +85,12 @@ class _ProfileSettingsFormState extends State<ProfileSettingsForm> {
           GlobalSnackbar.showError(state.failure.message, context: context);
         } else if (state is ProfileActionSuccess) {
           GlobalSnackbar.showSuccess(state.message, context: context);
+          if (state.warning != null && state.warning!.isNotEmpty) {
+            GlobalSnackbar.showInfo(state.warning!, context: context);
+          }
+        } else if (state is ProfileAccountDeleted) {
+          GlobalSnackbar.showSuccess('Account deleted.', context: context);
+          context.read<AuthSessionCubit>().expireSession();
         }
       },
       builder: (BuildContext context, ProfileState state) {
@@ -228,10 +244,7 @@ class _ProfileSettingsFormState extends State<ProfileSettingsForm> {
                       Icons.chevron_right_rounded,
                       color: AppTheme.errorColor,
                     ),
-                    onTap: () => GlobalSnackbar.showInfo(
-                      'Account deletion is not enabled yet.',
-                      context: context,
-                    ),
+                    onTap: isSaving ? null : _confirmDeleteAccount,
                   ),
                 ],
               ),
@@ -245,6 +258,69 @@ class _ProfileSettingsFormState extends State<ProfileSettingsForm> {
           ],
         );
       },
+    );
+  }
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete Account'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const Text(
+              'This action is permanent and cannot be undone. All of your tasks, insights, and profile data will be permanently deleted.',
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Current Password',
+                hintText: 'Enter your password to confirm',
+              ),
+              validator: (String? value) =>
+                  (value ?? '').isEmpty ? 'Current password is required' : null,
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+          onPressed: () {
+            if (_formKey.currentState?.validate() ?? false) {
+              Navigator.of(context).pop(_passwordController.text);
+            }
+          },
+          child: const Text('Delete'),
+        ),
+      ],
     );
   }
 }

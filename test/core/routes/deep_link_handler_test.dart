@@ -62,6 +62,16 @@ class _FakeAuthRepository implements AuthRepository {
   ) => throw UnimplementedError();
 
   @override
+  Future<Either<AppFailure, void>> changePassword(
+    ChangePasswordParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, void>> deleteAccount(
+    DeleteAccountParams params,
+  ) => throw UnimplementedError();
+
+  @override
   Future<Either<AppFailure, void>> resetPassword(
     ResetPasswordParams params,
   ) async => resetPasswordFailure != null

@@ -5,6 +5,8 @@ import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource.dart';
 import 'package:daymark_tracking/features/authethication/data/model/auth_session_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/change_password_request_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/delete_account_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/forgot_password_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/login_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/registration_request_model.dart';
@@ -86,6 +88,40 @@ class AuthRepositoryImpl implements AuthRepository {
           e is ForbiddenException) {
         return const Left(InvalidResetLinkFailure());
       }
+      return Left(_mapExceptionToFailure(e));
+    } catch (_) {
+      return const Left(UnknownAuthFailure());
+    }
+  }
+
+  @override
+  Future<Either<AppFailure, void>> changePassword(
+    ChangePasswordParams params,
+  ) async {
+    try {
+      await _dataSource.changePassword(
+        ChangePasswordRequestModel.fromParams(params),
+      );
+      await _tokenStorage.clearTokens();
+      return const Right(null);
+    } on AppException catch (e) {
+      return Left(_mapExceptionToFailure(e));
+    } catch (_) {
+      return const Left(UnknownAuthFailure());
+    }
+  }
+
+  @override
+  Future<Either<AppFailure, void>> deleteAccount(
+    DeleteAccountParams params,
+  ) async {
+    try {
+      await _dataSource.deleteAccount(
+        DeleteAccountRequestModel.fromParams(params),
+      );
+      await _tokenStorage.clearTokens();
+      return const Right(null);
+    } on AppException catch (e) {
       return Left(_mapExceptionToFailure(e));
     } catch (_) {
       return const Left(UnknownAuthFailure());
@@ -211,6 +247,10 @@ class AuthRepositoryImpl implements AuthRepository {
     }
     if (e is ServerException) {
       return const ServerFailure();
+    }
+    if (e is ValidationException ||
+        (e is AppUnknownAuthException && e.statusCode == 422)) {
+      return ValidationFailure(e.message);
     }
     return const UnknownAuthFailure();
   }

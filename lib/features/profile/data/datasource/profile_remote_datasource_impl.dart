@@ -54,6 +54,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       final MultipartFile multipartFile = await MultipartFile.fromFile(
         params.filePath,
         filename: params.fileName,
+        contentType: _resolveImageMediaType(params.fileName, params.filePath),
       );
       final FormData formData = FormData.fromMap(<String, dynamic>{
         'file': multipartFile,
@@ -61,7 +62,11 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       final Response<dynamic> response = await _client.dio.post(
         _photoPath,
         data: formData,
-        options: Options(contentType: 'multipart/form-data'),
+        options: Options(
+          contentType: 'multipart/form-data',
+          sendTimeout: const Duration(seconds: 45),
+          receiveTimeout: const Duration(seconds: 45),
+        ),
       );
       return _parseProfile(response.data);
     } on DioException catch (e) {
@@ -116,6 +121,23 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       return _parseSettings(response.data);
     } on DioException catch (e) {
       throw DioClient.mapDioException(e);
+    }
+  }
+
+  DioMediaType? _resolveImageMediaType(String fileName, String filePath) {
+    final String source = fileName.isNotEmpty ? fileName : filePath;
+    final int dotIndex = source.lastIndexOf('.');
+    if (dotIndex < 0) return null;
+    switch (source.substring(dotIndex + 1).toLowerCase()) {
+      case 'jpg':
+      case 'jpeg':
+        return DioMediaType('image', 'jpeg');
+      case 'png':
+        return DioMediaType('image', 'png');
+      case 'webp':
+        return DioMediaType('image', 'webp');
+      default:
+        return null;
     }
   }
 

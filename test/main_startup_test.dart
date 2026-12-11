@@ -444,6 +444,16 @@ class _StubAuthRepository implements AuthRepository {
       throw UnimplementedError();
 
   @override
+  Future<Either<AppFailure, void>> changePassword(
+    ChangePasswordParams params,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<Either<AppFailure, void>> deleteAccount(
+    DeleteAccountParams params,
+  ) => throw UnimplementedError();
+
+  @override
   Future<Either<AppFailure, void>> signOut({bool global = false}) async =>
       const Right<AppFailure, void>(null);
 

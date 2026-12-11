@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:daymark_tracking/core/get_it/get_injection.dart';
+import 'package:daymark_tracking/core/notifications/notification_service.dart';
 import 'package:daymark_tracking/core/present/widgets/global_snackbar.dart';
 import 'package:daymark_tracking/core/routes/deep_link_handler.dart';
 import 'package:daymark_tracking/core/routes/router.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
     WidgetsFlutterBinding.ensureInitialized();
     setupInjection();
     await getIt<ThemeCubit>().hydrate();
+    await getIt<NotificationService>().initialize();
 
     runApp(const DayMarkApp());
   } catch (error, stackTrace) {
@@ -145,6 +147,9 @@ class _DayMarkAppState extends State<DayMarkApp> {
                 _insightCubit.loadInsights();
                 _taskCubit.loadTasksAndCategories();
               } else if (state is AuthSessionUnauthenticated) {
+                if (getIt.isRegistered<NotificationService>()) {
+                  getIt<NotificationService>().cancelAll();
+                }
                 _themeCubit.resetToDefault();
                 _profileCubit.reset();
                 _dashboardCubit.reset();

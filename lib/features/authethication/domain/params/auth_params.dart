@@ -47,3 +47,25 @@ class VerifyEmailParams extends Equatable {
   @override
   List<Object?> get props => <Object?>[token];
 }
+
+class ChangePasswordParams extends Equatable {
+  final String currentPassword;
+  final String newPassword;
+
+  const ChangePasswordParams({
+    required this.currentPassword,
+    required this.newPassword,
+  });
+
+  @override
+  List<Object?> get props => <Object?>[currentPassword, newPassword];
+}
+
+class DeleteAccountParams extends Equatable {
+  final String password;
+
+  const DeleteAccountParams({required this.password});
+
+  @override
+  List<Object?> get props => <Object?>[password];
+}

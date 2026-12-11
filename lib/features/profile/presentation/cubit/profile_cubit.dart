@@ -2,7 +2,10 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:daymark_tracking/core/errors/failures/app_failure.dart';
+import 'package:daymark_tracking/core/notifications/notification_service.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
+import 'package:daymark_tracking/features/authethication/domain/params/auth_params.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/delete_account_usecase.dart';
 import 'package:daymark_tracking/features/profile/domain/entity/profile_entity.dart';
 import 'package:daymark_tracking/features/profile/domain/params/profile_params.dart';
 import 'package:daymark_tracking/features/profile/domain/usecases/delete_profile_photo_usecase.dart';
@@ -21,6 +24,8 @@ class ProfileCubit extends Cubit<ProfileState> {
   final GetProfileSettingsUseCase _getProfileSettingsUseCase;
   final UpdateProfileSettingsUseCase _updateProfileSettingsUseCase;
   final ThemeCubit _themeCubit;
+  final DeleteAccountUseCase? _deleteAccountUseCase;
+  final NotificationService? _notificationService;
 
   ProfileCubit(
     this._getProfileUseCase,
@@ -29,8 +34,10 @@ class ProfileCubit extends Cubit<ProfileState> {
     this._deleteProfilePhotoUseCase,
     this._getProfileSettingsUseCase,
     this._updateProfileSettingsUseCase,
-    this._themeCubit,
-  ) : super(const ProfileInitial());
+    this._themeCubit, [
+    this._deleteAccountUseCase,
+    this._notificationService,
+  ]) : super(const ProfileInitial());
 
   Future<void> loadProfile() async {
     if (state is ProfileLoading) return;
@@ -90,20 +97,42 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
 
     emit(ProfileLoaded(profile: loadedProfile!, settings: loadedSettings!));
+    await _reconcileNotifications(loadedSettings!);
   }
 
-  Future<void> updateProfile(UpdateProfileParams params) {
-    return _runProfileMutation(
-      action: () => _updateProfileUseCase.execute(params),
-      successMessage: 'Profile updated.',
-      syncSettings: (ProfileEntity profile, ProfileSettingsEntity settings) =>
-          ProfileSettingsEntity(
-            timezone: profile.timezone,
-            themePreference: settings.themePreference,
-            globalNotificationsEnabled: settings.globalNotificationsEnabled,
-            dailyReminderEnabled: settings.dailyReminderEnabled,
-            dailyReminderTime: settings.dailyReminderTime,
+  Future<void> updateProfile(UpdateProfileParams params) async {
+    if (state is ProfileSaving) return;
+    final ProfileEntity? profile = state.currentProfile;
+    final ProfileSettingsEntity? settings = state.currentSettings;
+    if (profile == null || settings == null) return;
+
+    emit(ProfileSaving(profile: profile, settings: settings));
+    final result = await _updateProfileUseCase.execute(params);
+    await result.fold(
+      (failure) async => emit(
+        ProfileError(failure: failure, profile: profile, settings: settings),
+      ),
+      (updatedProfile) async {
+        final ProfileSettingsEntity nextSettings = ProfileSettingsEntity(
+          timezone: updatedProfile.timezone,
+          themePreference: settings.themePreference,
+          globalNotificationsEnabled: settings.globalNotificationsEnabled,
+          dailyReminderEnabled: settings.dailyReminderEnabled,
+          dailyReminderTime: settings.dailyReminderTime,
+        );
+        String? warning;
+        if (updatedProfile.timezone != profile.timezone) {
+          warning = await _reconcileNotifications(nextSettings);
+        }
+        emit(
+          ProfileActionSuccess(
+            profile: updatedProfile,
+            settings: nextSettings,
+            message: 'Profile updated.',
+            warning: warning,
           ),
+        );
+      },
     );
   }
 
@@ -129,12 +158,13 @@ class ProfileCubit extends Cubit<ProfileState> {
 
     emit(ProfileSaving(profile: profile, settings: settings));
     final result = await _updateProfileSettingsUseCase.execute(params);
-    result.fold(
-      (failure) => emit(
+    await result.fold(
+      (failure) async => emit(
         ProfileError(failure: failure, profile: profile, settings: settings),
       ),
-      (updatedSettings) {
+      (updatedSettings) async {
         _themeCubit.setThemePreference(updatedSettings.themePreference);
+        final String? warning = await _reconcileNotifications(updatedSettings);
         final ProfileEntity updatedProfile = ProfileEntity(
           userId: profile.userId,
           email: profile.email,
@@ -148,10 +178,61 @@ class ProfileCubit extends Cubit<ProfileState> {
             profile: updatedProfile,
             settings: updatedSettings,
             message: 'Settings saved.',
+            warning: warning,
           ),
         );
       },
     );
+  }
+
+  Future<void> deleteAccount(String password) async {
+    if (state is ProfileSaving) return;
+    final ProfileEntity? profile = state.currentProfile;
+    final ProfileSettingsEntity? settings = state.currentSettings;
+    final DeleteAccountUseCase? useCase = _deleteAccountUseCase;
+    if (useCase == null) {
+      emit(
+        ProfileError(
+          failure: const UnknownAuthFailure(
+            'Account deletion is not configured.',
+          ),
+          profile: profile,
+          settings: settings,
+        ),
+      );
+      return;
+    }
+
+    if (profile != null && settings != null) {
+      emit(ProfileSaving(profile: profile, settings: settings));
+    }
+    final result = await useCase.execute(
+      DeleteAccountParams(password: password),
+    );
+    await result.fold(
+      (failure) async => emit(
+        ProfileError(failure: failure, profile: profile, settings: settings),
+      ),
+      (_) async {
+        await _notificationService?.cancelAll();
+        emit(const ProfileAccountDeleted());
+      },
+    );
+  }
+
+  Future<String?> _reconcileNotifications(
+    ProfileSettingsEntity settings,
+  ) async {
+    final NotificationService? service = _notificationService;
+    if (service == null) return null;
+    final NotificationReconcileResult result = await service
+        .reconcileDailyReminder(
+          globalEnabled: settings.globalNotificationsEnabled,
+          dailyEnabled: settings.dailyReminderEnabled,
+          timeHHmm: settings.dailyReminderTime,
+          timezone: settings.timezone,
+        );
+    return result.hasWarning ? result.message : null;
   }
 
   Future<void> _runProfileMutation({

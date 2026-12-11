@@ -12,6 +12,7 @@ sealed class ProfileState extends Equatable {
     ProfileSaving(:final profile) => profile,
     ProfileActionSuccess(:final profile) => profile,
     ProfileError(:final profile) => profile,
+    ProfileAccountDeleted() => null,
     ProfileInitial() => null,
   };
 
@@ -21,6 +22,7 @@ sealed class ProfileState extends Equatable {
     ProfileSaving(:final settings) => settings,
     ProfileActionSuccess(:final settings) => settings,
     ProfileError(:final settings) => settings,
+    ProfileAccountDeleted() => null,
     ProfileInitial() => null,
   };
 
@@ -66,15 +68,21 @@ class ProfileActionSuccess extends ProfileState {
   final ProfileEntity profile;
   final ProfileSettingsEntity settings;
   final String message;
+  final String? warning;
 
   const ProfileActionSuccess({
     required this.profile,
     required this.settings,
     required this.message,
+    this.warning,
   });
 
   @override
-  List<Object?> get props => <Object?>[profile, settings, message];
+  List<Object?> get props => <Object?>[profile, settings, message, warning];
+}
+
+class ProfileAccountDeleted extends ProfileState {
+  const ProfileAccountDeleted();
 }
 
 class ProfileError extends ProfileState {

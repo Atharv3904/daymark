@@ -1,4 +1,6 @@
 import 'package:daymark_tracking/features/authethication/data/model/auth_session_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/change_password_request_model.dart';
+import 'package:daymark_tracking/features/authethication/data/model/delete_account_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/forgot_password_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/login_request_model.dart';
 import 'package:daymark_tracking/features/authethication/data/model/registration_request_model.dart';
@@ -13,6 +15,8 @@ abstract class AuthRemoteDataSource {
   Future<AuthSessionModel> refreshSession(String refreshToken);
   Future<void> sendPasswordResetEmail(ForgotPasswordRequestModel model);
   Future<void> resetPassword(ResetPasswordRequestModel model);
+  Future<void> changePassword(ChangePasswordRequestModel model);
+  Future<void> deleteAccount(DeleteAccountRequestModel model);
   Future<AuthSessionModel> verifyEmail(VerifyEmailRequestModel model);
   Future<void> signOut({
     bool global = false,

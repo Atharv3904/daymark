@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 
 import 'package:daymark_tracking/core/config/app_config.dart';
 import 'package:daymark_tracking/core/network/dio_client.dart';
+import 'package:daymark_tracking/core/notifications/notification_service.dart';
 import 'package:daymark_tracking/core/storage/theme_storage.dart';
 import 'package:daymark_tracking/core/storage/token_storage.dart';
 import 'package:daymark_tracking/core/theme/theme_cubit.dart';
@@ -10,7 +11,9 @@ import 'package:daymark_tracking/features/authethication/data/datasource/auth_re
 import 'package:daymark_tracking/features/authethication/data/datasource/auth_remote_datasource_impl.dart';
 import 'package:daymark_tracking/features/authethication/data/repository/auth_repository_impl.dart';
 import 'package:daymark_tracking/features/authethication/domain/repository/auth_repository.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/change_password_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/check_session_usecase.dart';
+import 'package:daymark_tracking/features/authethication/domain/usecases/delete_account_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/forgot_password_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/login_usecase.dart';
 import 'package:daymark_tracking/features/authethication/domain/usecases/register_usecase.dart';
@@ -104,6 +107,10 @@ void setupInjection() {
     () => ThemeCubit(getIt<ThemeStorage>()),
   );
 
+  getIt.registerLazySingleton<NotificationService>(
+    () => LocalNotificationServiceImpl(),
+  );
+
   // Auth Data
   getIt.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(getIt<DioClient>()),
@@ -138,6 +145,12 @@ void setupInjection() {
   getIt.registerFactory<SignOutUseCase>(
     () => SignOutUseCase(getIt<AuthRepository>()),
   );
+  getIt.registerFactory<ChangePasswordUseCase>(
+    () => ChangePasswordUseCase(getIt<AuthRepository>()),
+  );
+  getIt.registerFactory<DeleteAccountUseCase>(
+    () => DeleteAccountUseCase(getIt<AuthRepository>()),
+  );
 
   // Auth Cubits
   getIt.registerLazySingleton<AuthSessionCubit>(
@@ -152,6 +165,7 @@ void setupInjection() {
       getIt<ForgotPasswordUseCase>(),
       getIt<ResetPasswordUseCase>(),
       getIt<VerifyEmailUseCase>(),
+      getIt<ChangePasswordUseCase>(),
     ),
   );
 
@@ -194,6 +208,8 @@ void setupInjection() {
       getIt<GetProfileSettingsUseCase>(),
       getIt<UpdateProfileSettingsUseCase>(),
       getIt<ThemeCubit>(),
+      getIt<DeleteAccountUseCase>(),
+      getIt<NotificationService>(),
     ),
   );
 

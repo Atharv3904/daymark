@@ -46,6 +46,16 @@ class _StubAuthRepo implements AuthRepository {
       const Right(null);
 
   @override
+  Future<Either<AppFailure, void>> changePassword(
+    ChangePasswordParams p,
+  ) async => const Right(null);
+
+  @override
+  Future<Either<AppFailure, void>> deleteAccount(
+    DeleteAccountParams p,
+  ) async => const Right(null);
+
+  @override
   Future<Either<AppFailure, void>> sendPasswordResetEmail(
     ForgotPasswordParams p,
   ) async => const Right(null);

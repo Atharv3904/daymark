@@ -16,6 +16,10 @@ abstract class AuthRepository {
 
   Future<Either<AppFailure, void>> resetPassword(ResetPasswordParams params);
 
+  Future<Either<AppFailure, void>> changePassword(ChangePasswordParams params);
+
+  Future<Either<AppFailure, void>> deleteAccount(DeleteAccountParams params);
+
   Future<Either<AppFailure, AuthSessionEntity>> verifyEmail(
     VerifyEmailParams params,
   );
